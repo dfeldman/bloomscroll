@@ -1,0 +1,60 @@
+"""Database plumbing. FROZEN CONTRACT.
+
+Request code:      from app.db import db_session      (scoped session, removed on teardown)
+Background code:   from app.db import session_scope   (with session_scope() as s: ...)
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from typing import Iterator
+
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, scoped_session, sessionmaker
+
+from .models import Base
+
+_engine: Engine | None = None
+SessionFactory = sessionmaker(expire_on_commit=False)
+db_session: scoped_session[Session] = scoped_session(SessionFactory)
+
+
+def init_engine(database_url: str) -> Engine:
+    global _engine
+    _engine = create_engine(
+        database_url,
+        connect_args={"check_same_thread": False, "timeout": 30} if database_url.startswith("sqlite") else {},
+    )
+
+    if database_url.startswith("sqlite"):
+
+        @event.listens_for(_engine, "connect")
+        def _sqlite_pragmas(dbapi_conn, _rec):  # pragma: no cover - trivial
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA journal_mode=WAL")
+            cur.execute("PRAGMA foreign_keys=ON")
+            cur.execute("PRAGMA synchronous=NORMAL")
+            cur.close()
+
+    SessionFactory.configure(bind=_engine)
+    Base.metadata.create_all(_engine)
+    return _engine
+
+
+def get_engine() -> Engine:
+    assert _engine is not None, "init_engine() not called"
+    return _engine
+
+
+@contextmanager
+def session_scope() -> Iterator[Session]:
+    """Independent session for background threads (scheduler, imports)."""
+    s = SessionFactory()
+    try:
+        yield s
+        s.commit()
+    except Exception:
+        s.rollback()
+        raise
+    finally:
+        s.close()

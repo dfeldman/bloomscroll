@@ -1,0 +1,103 @@
+/* BloomScroll design tokens — FROZEN CONTRACT (variable NAMES).
+ * The theme engine (src/theme, FE-THEME) overrides these at runtime by setting inline
+ * custom properties on <html>. Values below are the "daylight" defaults.
+ * Palette keys match ThemePalette in src/api/types.ts (each key k => --k).
+ * Root attributes set by the theme engine:
+ *   data-theme="<id>"  data-dark="true|false"  data-density="compact|comfortable|spacious"
+ *   data-radius="sharp|soft|round"  data-reduce-motion (present when enabled)
+ */
+:root {
+  color-scheme: light;
+
+  /* ---- palette (themeable) ---- */
+  --bg: #f6f3ee;
+  --bg-elevated: #efebe4;      /* sidebar / chrome */
+  --surface: #ffffff;          /* cards, panels */
+  --surface-2: #faf8f4;        /* inset / secondary surfaces */
+  --surface-hover: #f1ede6;
+  --border: rgba(40, 30, 20, 0.09);
+  --border-strong: rgba(40, 30, 20, 0.18);
+  --text: #1d1a16;
+  --text-2: #57514a;           /* secondary */
+  --text-3: #8d867d;           /* muted / meta */
+  --accent: #e8590c;
+  --accent-contrast: #ffffff;  /* text on accent */
+  --link: #c2410c;
+  --unread: #e8590c;
+  --danger: #d6336c;
+  --success: #2f9e44;
+  --warning: #f08c00;
+
+  /* ---- derived (computed from palette; theme engine may also set) ---- */
+  --accent-soft: color-mix(in oklab, var(--accent) 14%, transparent);
+  --accent-softer: color-mix(in oklab, var(--accent) 7%, transparent);
+  --header-bg: color-mix(in oklab, var(--bg) 78%, transparent);
+  --overlay: rgba(15, 12, 8, 0.45);
+  --skeleton: color-mix(in oklab, var(--text) 7%, transparent);
+  --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent) 35%, transparent);
+
+  --shadow-sm: 0 1px 2px rgba(30, 20, 10, 0.06), 0 1px 1px rgba(30, 20, 10, 0.04);
+  --shadow-md: 0 4px 14px rgba(30, 20, 10, 0.08), 0 1px 3px rgba(30, 20, 10, 0.06);
+  --shadow-lg: 0 18px 48px rgba(30, 20, 10, 0.16), 0 4px 12px rgba(30, 20, 10, 0.08);
+
+  /* ---- typography ---- */
+  --font-ui: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-reading: 'Newsreader Variable', 'Iowan Old Style', Georgia, serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-scale: 1;
+  --fs-xs: calc(0.75rem * var(--font-scale));
+  --fs-sm: calc(0.8125rem * var(--font-scale));
+  --fs-md: calc(0.9375rem * var(--font-scale));
+  --fs-lg: calc(1.0625rem * var(--font-scale));
+  --fs-xl: calc(1.375rem * var(--font-scale));
+  --fs-2xl: calc(1.875rem * var(--font-scale));
+  --fs-3xl: calc(2.5rem * var(--font-scale));
+  --fs-reading: calc(1.1875rem * var(--font-scale));
+  --reading-width: 68ch;
+  --reading-line-height: 1.65;
+
+  /* ---- shape & space ---- */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --density: 1;               /* 0.8 compact, 1 comfortable, 1.2 spacious */
+  --space-1: calc(4px * var(--density));
+  --space-2: calc(8px * var(--density));
+  --space-3: calc(12px * var(--density));
+  --space-4: calc(16px * var(--density));
+  --space-5: calc(24px * var(--density));
+  --space-6: calc(32px * var(--density));
+  --space-7: calc(48px * var(--density));
+  --space-8: calc(64px * var(--density));
+
+  /* ---- layout ---- */
+  --sidebar-width: 288px;
+  --header-height: 60px;
+  --mobile-nav-height: 64px;
+  --player-height: 72px;      /* mini player bar height when visible */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* ---- motion ---- */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 360ms;
+}
+
+:root[data-density='compact'] { --density: 0.8; }
+:root[data-density='spacious'] { --density: 1.2; }
+:root[data-radius='sharp'] { --radius-sm: 2px; --radius-md: 4px; --radius-lg: 6px; --radius-xl: 8px; }
+:root[data-radius='round'] { --radius-sm: 10px; --radius-md: 16px; --radius-lg: 24px; --radius-xl: 32px; }
+:root[data-dark='true'] {
+  color-scheme: dark;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+:root[data-reduce-motion] { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
+}
