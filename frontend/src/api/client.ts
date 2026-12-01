@@ -77,6 +77,15 @@ export function downloadUrl(path: string, query?: Query): string {
   return BASE + path + qs({ ...(query ?? {}), user: uid ?? undefined })
 }
 
+/** The viewer's IANA time zone, so server-generated files use local dates. */
+function localTz(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone
+  } catch {
+    return undefined
+  }
+}
+
 const get = <R>(p: string, q?: Query) => request<R>('GET', p, undefined, q)
 const post = <R>(p: string, b?: unknown, q?: Query) => request<R>('POST', p, b ?? {}, q)
 const patch = <R>(p: string, b: unknown) => request<R>('PATCH', p, b)
@@ -146,8 +155,8 @@ export const api = {
   exports: {
     opmlUrl: () => downloadUrl('/export/opml'),
     csvUrl: () => downloadUrl('/export/csv'),
-    ebookUrl: (o: T.EbookOptions = {}) => downloadUrl('/export/ebook', o as Query),
-    digestUrl: (o: T.DigestOptions = {}) => downloadUrl('/export/digest', o as Query),
+    ebookUrl: (o: T.EbookOptions = {}) => downloadUrl('/export/ebook', { ...(o as Query), tz: localTz() }),
+    digestUrl: (o: T.DigestOptions = {}) => downloadUrl('/export/digest', { ...(o as Query), tz: localTz() }),
     importOpml: (f: File) => post<T.ImportResult>('/import/opml', file(f)),
   },
 

@@ -91,3 +91,43 @@ def test_normalize_tag():
     assert normalize_tag("12345") is None
     assert normalize_tag("Tech/AI") == "ai"
     assert len(normalize_tag("x" * 100)) <= 48
+
+
+def test_excerpt_skips_captions_and_photo_credits():
+    from app.services.sanitize import make_excerpt
+
+    verge = ('<figure><img src="https://x/a.jpg"><figcaption>Amazon’s Alexa Photo Frame just received its '
+             'first discount. | Photo: Jennifer Pattison Tuohy / The Verge</figcaption></figure>'
+             '<p>Cyber Monday can be a great time to get some holiday shopping done.</p>')
+    assert make_excerpt(verge) == "Cyber Monday can be a great time to get some holiday shopping done."
+    credit = '<p><em>Photo by Jane Doe / Getty Images</em></p><p>Body.</p><p class="wp-caption-text">c</p>'
+    assert make_excerpt(credit) == "Body."
+    assert make_excerpt("<p>Image: Reuters</p><p>Story.</p>") == "Story."
+    # real text that merely starts with similar words is kept; caption-only posts keep the caption
+    assert make_excerpt("<p>Photosynthesis: how plants eat.</p>") == "Photosynthesis: how plants eat."
+    assert make_excerpt("<figure><figcaption>Only a caption</figcaption></figure>") == "Only a caption"
+
+
+def test_rebuild_excerpts_script(app):
+    import importlib.util
+    from pathlib import Path
+
+    from app.db import session_scope
+    from app.models import Feed, Item
+
+    with session_scope() as s:
+        f = Feed(url="https://v.example/feed")
+        s.add(f)
+        s.flush()
+        s.add(Item(feed_id=f.id, guid="1", excerpt="Caption | Photo: X / Y Body",
+                   content_html="<figure><figcaption>Caption | Photo: X / Y</figcaption></figure><p>Body</p>"))
+    path = Path(__file__).resolve().parent.parent / "scripts" / "rebuild_excerpts.py"
+    spec = importlib.util.spec_from_file_location("rebuild_excerpts", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.rebuild(dry_run=True) == (1, 1)
+    with session_scope() as s:
+        assert s.query(Item).one().excerpt.startswith("Caption")
+    assert mod.rebuild() == (1, 1)
+    with session_scope() as s:
+        assert s.query(Item).one().excerpt == "Body"

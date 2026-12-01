@@ -215,8 +215,8 @@ Only items from feeds the user subscribes to are ever returned.
 | GET | `/export/opml` | – | `text/x-opml` download (`bloomscroll-subscriptions.opml`). Collections become outline folders; a subscription in N collections appears in each folder; uncategorized at top level. |
 | GET | `/export/csv` | – | `text/csv` download, columns: `title,url,site_url,kind,collections` (collections `;`-separated) |
 | POST | `/import/opml` | multipart `file` | `{imported: number, skipped: number, collections_created: number, errors: [{url, message}]}`. Feeds are created without blocking; they are fetched in the background. |
-| GET | `/export/ebook` | `subscription_id?`, `collection_id?`, `kind?`, `limit?=200`, `mark_read?=0`, `title?` | `application/epub+zip` download of the user's **unread** items (chapter per item, grouped by feed, images embedded). |
-| GET | `/export/digest` | `collection_ids?` (comma list), `subscription_ids?` (comma list), `since?` (iso, default = local midnight today i.e. last 24h), `title?`, `theme?` (`light`\|`dark`\|`auto`) | `text/html` download: a **single self-contained static HTML file** (inline CSS/JS, images inlined as data URIs, size-capped) presenting the selected content beautifully, with JS navigation (keyboard ←/→/j/k, section jump menu, search), suitable for sharing anywhere. |
+| GET | `/export/ebook` | `subscription_id?`, `collection_id?`, `kind?`, `limit?=200`, `mark_read?=0`, `title?`, `tz?` (IANA zone for dates in title/filename; default server local time) | `application/epub+zip` download of the user's **unread** items (chapter per item, grouped by feed, images embedded). |
+| GET | `/export/digest` | `collection_ids?` (comma list), `subscription_ids?` (comma list), `since?` (iso, default = local midnight today i.e. last 24h), `title?`, `theme?` (`light`\|`dark`\|`auto`), `tz?` (IANA zone, e.g. `America/Chicago`) | `text/html` download: a **single self-contained static HTML file** (inline CSS/JS, images inlined as data URIs, size-capped) presenting the selected content beautifully, with JS navigation (keyboard ←/→/j/k, section jump menu, search), suitable for sharing anywhere. |
 
 ---
 

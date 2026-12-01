@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import and_, exists, insert, literal, select, update
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from ..db import db_session
 from ..models import Item, ItemState, utcnow
@@ -98,11 +99,15 @@ def patch_item(item_id: int):
     body = json_body()
     now = utcnow()
     if st is None:
-        st = ItemState(
-            user_id=user.id, item_id=item.id, read=False, starred=False,
-            playback_position=0.0, playback_completed=False,
+        # INSERT OR IGNORE: two concurrent PATCHes of a never-touched item (e.g. mark-read on
+        # open + a player position update) would otherwise both INSERT and one would 500.
+        db_session.execute(
+            sqlite_insert(ItemState)
+            .values(user_id=user.id, item_id=item.id, read=False, starred=False,
+                    playback_position=0.0, playback_completed=False, updated_at=now)
+            .on_conflict_do_nothing(index_elements=["user_id", "item_id"])
         )
-        db_session.add(st)
+        st = db_session.get(ItemState, (user.id, item.id), populate_existing=True)
     if "read" in body:
         if not isinstance(body["read"], bool):
             raise api_error(400, "bad_request", "read must be a boolean")

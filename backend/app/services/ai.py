@@ -233,7 +233,10 @@ def _provider_message(resp: requests.Response) -> str:
     try:
         data = resp.json()
     except ValueError:
-        return (resp.text or "").strip()[:300]
+        text = (resp.text or "").strip()
+        if "<" in text[:200]:  # HTML error page (proxy / wrong base URL): keep only its text
+            text = html_to_plain(text)
+        return text[:300]
     if isinstance(data, dict):
         err = data.get("error")
         if isinstance(err, dict):
@@ -824,6 +827,9 @@ def organize(session: Session, user: User, apply: bool = False) -> list[dict]:
 # --------------------------------------------------------------------------- background
 
 
+AUTO_MAX_AGE_DAYS = 7  # background tagging/summaries only for items published in the last week
+
+
 def on_new_items(item_ids: list[int]) -> None:
     """Called by the fetcher after new items are committed. Never raises."""
     try:
@@ -839,7 +845,17 @@ def on_new_items(item_ids: list[int]) -> None:
             do_tag, do_sum = cfg["auto_tag"], cfg["auto_summarize"]
             if not (do_tag or do_sum):
                 return
-            items = s.execute(select(Item).where(Item.id.in_(ids))).scalars().all()
+            # Only auto-process recent items: importing a big back catalogue (e.g. a podcast with
+            # retention_days=0) must not queue hundreds of paid AI calls. Older items can still be
+            # processed on demand or via /ai/tag-backlog.
+            from datetime import timedelta
+
+            recent_cutoff = utcnow() - timedelta(days=AUTO_MAX_AGE_DAYS)
+            items = (
+                s.execute(select(Item).where(Item.id.in_(ids), Item.published_at >= recent_cutoff))
+                .scalars()
+                .all()
+            )
             queue = []
             for it in items:
                 want = False
@@ -886,6 +902,33 @@ def queue_tag_backlog(limit: int = 50) -> int:
     return len(ids)
 
 
+def resume_pending(limit: int = 500) -> int:
+    """Called once at startup. Items marked 'pending' by a previous process were only queued in
+    memory, so they would stay 'pending' forever. Re-queue them (newest first) when AI is on;
+    otherwise clear the marker. Never raises; returns the number re-queued."""
+    from ..db import session_scope
+
+    try:
+        pending = or_(Item.ai_tags_status == "pending", Item.ai_summary_status == "pending")
+        with session_scope() as s:
+            cfg = _config(s)
+            if not (cfg["enabled"] and _configured(cfg)):
+                _release(s, list(s.execute(select(Item.id).where(pending)).scalars()))
+                return 0
+            ids = list(
+                s.execute(select(Item.id).where(pending).order_by(Item.published_at.desc()).limit(limit)).scalars()
+            )
+            overflow = list(s.execute(select(Item.id).where(pending).where(Item.id.not_in(ids))).scalars()) if ids else []
+            if overflow:
+                _release(s, overflow)
+        if ids:
+            _enqueue(ids)
+        return len(ids)
+    except Exception:  # noqa: BLE001
+        log.exception("ai.resume_pending failed")
+        return 0
+
+
 def _enqueue(ids: list[int]) -> None:
     with _lock:
         _inflight.update(ids)
@@ -915,6 +958,10 @@ def _process_items(ids: list[int]) -> None:
                                 log.warning("AI %s for item %s failed: %s", fn.__name__, item_id, e)
                                 if getattr(item, field) == "pending":
                                     setattr(item, field, "error")
+                            # Commit after each step: the next step makes a slow provider call,
+                            # and an open write transaction would hold SQLite's write lock
+                            # (blocking every other writer) for the whole call.
+                            s.commit()
                         with _lock:
                             _state["processed"] += 1
                     except AIDisabled:

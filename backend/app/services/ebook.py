@@ -494,7 +494,7 @@ def _xhtml_doc(title: str, body: str) -> str:
 
 
 def build_epub(session, user: User, *, subscription_id=None, collection_id=None, kind=None, limit=200,
-               title=None) -> tuple[bytes, list[int]]:
+               title=None, tz=None) -> tuple[bytes, list[int]]:
     from ebooklib import epub
 
     rows = unread_items(session, user, subscription_id=subscription_id, collection_id=collection_id,
@@ -503,7 +503,9 @@ def build_epub(session, user: User, *, subscription_id=None, collection_id=None,
         return b"", []
 
     now = utcnow()
-    book_title = (title or "").strip() or f"BloomScroll · {_fmt_date(now)}"
+    # human dates (title, cover, metadata) in the reader's zone (default: server local time)
+    today = datetime.now(tz) if tz is not None else datetime.now()
+    book_title = (title or "").strip() or f"BloomScroll · {_fmt_date(today)}"
 
     # ---- group by feed (feeds ordered by subscription position/title; items oldest-first)
     groups: dict[int, dict] = {}
@@ -538,7 +540,7 @@ def build_epub(session, user: User, *, subscription_id=None, collection_id=None,
     book.set_language("en")
     book.add_author("BloomScroll")
     book.add_metadata("DC", "publisher", "BloomScroll")
-    book.add_metadata("DC", "date", now.strftime("%Y-%m-%d"))
+    book.add_metadata("DC", "date", today.strftime("%Y-%m-%d"))
     book.add_metadata("DC", "description", f"{len(rows)} unread articles from {len(ordered)} feeds")
 
     css = epub.EpubItem(uid="style_book", file_name="style/book.css", media_type="text/css", content=BOOK_CSS)
@@ -579,7 +581,7 @@ def build_epub(session, user: User, *, subscription_id=None, collection_id=None,
         if len(art) >= 9:
             break
     accent = next((sub_color(g["sub"], g["feed"]) for g in ordered if sub_color(g["sub"], g["feed"])), None)
-    subtitle = f"{_fmt_date(now)} · {len(rows)} article{'s' if len(rows) != 1 else ''}"
+    subtitle = f"{_fmt_date(today)} · {len(rows)} article{'s' if len(rows) != 1 else ''}"
     try:
         book.set_cover("images/cover.jpg", make_cover((title or "").strip() or "Unread Stories", subtitle, art, accent), create_page=True)
     except Exception:  # noqa: BLE001  pragma: no cover
@@ -594,7 +596,7 @@ def build_epub(session, user: User, *, subscription_id=None, collection_id=None,
         '<section class="titlepage" epub:type="titlepage">'
         '<p class="brand">BloomScroll</p>'
         f"<h1>{html.escape(book_title)}</h1>"
-        f'<p class="meta">{html.escape(_fmt_date(now))} · {len(rows)} unread article{"s" if len(rows) != 1 else ""}'
+        f'<p class="meta">{html.escape(_fmt_date(today))} · {len(rows)} unread article{"s" if len(rows) != 1 else ""}'
         f" from {len(ordered)} feed{'s' if len(ordered) != 1 else ''}</p>"
         f'<ul class="feeds">{feed_lis}</ul></section>'
     )

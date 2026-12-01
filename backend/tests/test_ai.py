@@ -646,3 +646,69 @@ def test_background_summary_runs_even_if_tagging_fails(app, ai_on):
     with session_scope() as s:
         item = s.get(Item, tid)
         assert item.ai_tags_status == "error" and item.ai_summary_status == "done"
+
+
+def test_background_worker_releases_write_lock_before_next_provider_call(app, ai_on):
+    """Regression: after tagging flushed its writes, the summary call ran inside the same open
+    write transaction, so SQLite's write lock was held for the whole (slow) provider call and
+    every other writer (fetcher, PATCH /items) blocked or failed with 'database is locked'."""
+    import sqlite3
+
+    set_settings(ai_auto_summarize=True)
+    with session_scope() as s:
+        tid = make_item(s, make_feed(s)).id
+    db_path = app.config["DATABASE_URL"].replace("sqlite:///", "")
+    lock_free = []
+
+    def reply(body):
+        if "tags" in body["messages"][0]["content"]:
+            return completion('{"tags": [{"name": "space", "confidence": 0.9}]}')
+        con = sqlite3.connect(db_path, timeout=0.2)
+        try:
+            con.execute("BEGIN IMMEDIATE")  # needs the write lock
+            con.execute("ROLLBACK")
+            lock_free.append(True)
+        except sqlite3.OperationalError:
+            lock_free.append(False)
+        finally:
+            con.close()
+        return completion("A rocket launched.")
+
+    ai_on.default = reply
+    ai.on_new_items([tid])
+    assert lock_free == [True]
+    with session_scope() as s:
+        item = s.get(Item, tid)
+        assert item.ai_tags_status == "done" and item.ai_summary == "A rocket launched."
+
+
+def test_resume_pending_requeues_after_restart(app, ai_on):
+    """Regression: items left 'pending' by a previous process (in-memory queue lost on restart)
+    stayed pending forever. resume_pending (run at startup) re-queues them."""
+    with session_scope() as s:
+        tid = make_item(s, make_feed(s), ai_tags_status="pending").id
+    ai_on.default = completion('{"tags": [{"name": "space", "confidence": 0.9}]}')
+    assert ai.resume_pending() == 1
+    with session_scope() as s:
+        assert s.get(Item, tid).ai_tags_status == "done"
+        assert ai.ai_status(s)["pending_tagging"] == 0
+
+
+def test_resume_pending_clears_marker_when_ai_disabled(app, provider):
+    with session_scope() as s:
+        tid = make_item(s, make_feed(s), ai_tags_status="pending", ai_summary_status="pending").id
+    assert ai.resume_pending() == 0
+    with session_scope() as s:
+        it = s.get(Item, tid)
+        assert it.ai_tags_status is None and it.ai_summary_status is None
+    assert provider.calls == []
+
+
+def test_html_error_page_message_is_plain_text(app, ai_on):
+    page = ("<!DOCTYPE html><html><head><style>:root{color-scheme:light dark}</style><title>Error</title></head>"
+            "<body><h1>Error response</h1><p>Error code: 501</p></body></html>")
+    ai_on.push(make_response(404, text=page))
+    with session_scope() as s, pytest.raises(ai.AIError) as exc:
+        ai.chat(s, [{"role": "user", "content": "hi"}])
+    msg = str(exc.value)
+    assert "<" not in msg and "color-scheme" not in msg and "Error code: 501" in msg

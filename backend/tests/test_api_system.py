@@ -58,3 +58,13 @@ def test_refresh_all_and_expire(client, monkeypatch):
     assert client.post("/api/v1/system/refresh-all").get_json() == {"queued": 5}
     assert seen["ids"] is None
     assert client.post("/api/v1/system/expire").get_json() == {"deleted": 3}
+
+
+def test_settings_reject_zero_where_meaningless(client):
+    for key in ("default_fetch_interval_minutes", "max_concurrent_fetches", "ai_max_tags_per_item"):
+        r = client.patch("/api/v1/system/settings", json={key: 0})
+        assert r.status_code == 400, key
+        assert r.get_json()["error"]["code"] == "bad_request"
+    r = client.patch("/api/v1/system/settings", json={"retention_days": 0, "min_items_per_feed": 0})
+    assert r.status_code == 200
+    assert r.get_json()["retention_days"] == 0 and r.get_json()["min_items_per_feed"] == 0

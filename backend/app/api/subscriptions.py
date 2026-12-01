@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
 
 from ..db import db_session
@@ -10,6 +11,19 @@ from ..models import Collection, Feed, Item, ItemState, Subscription
 from ..queries import total_counts_by_subscription, unread_counts_by_subscription, unread_predicate
 from ..serializers import serialize_subscription
 from . import api_error, current_user, json_body
+
+
+def _reschedule(feed: Feed) -> None:
+    """Apply a changed refresh interval right away instead of after the next scheduled fetch."""
+    from datetime import timedelta
+
+    from ..models import utcnow
+    from ..settings import get_system_setting
+
+    minutes = feed.fetch_interval_minutes or int(get_system_setting(db_session, "default_fetch_interval_minutes") or 60)
+    due = (feed.last_fetched_at or utcnow()) + timedelta(minutes=minutes)
+    if feed.error_count == 0:  # leave error backoff alone
+        feed.next_fetch_at = max(due, utcnow())
 
 bp = Blueprint("subscriptions", __name__)
 
@@ -99,6 +113,33 @@ def delete_feed_if_orphaned(feed_id: int) -> bool:
     return True
 
 
+def _subscribe(user_id: int, url: str, title, collections, ensure_feed) -> Subscription:
+    feed = ensure_feed(db_session, url, title=title)
+
+    dup = db_session.execute(
+        select(Subscription.id).where(Subscription.user_id == user_id, Subscription.feed_id == feed.id)
+    ).first()
+    if dup:
+        db_session.commit()  # keep whatever the fetch refreshed
+        raise api_error(409, "conflict", "You are already subscribed to this feed", {"subscription_id": dup[0]})
+
+    max_pos = db_session.execute(
+        select(func.max(Subscription.position)).where(Subscription.user_id == user_id)
+    ).scalar()
+    sub = Subscription(
+        user_id=user_id,
+        feed_id=feed.id,
+        position=(max_pos + 1) if max_pos is not None else 0,
+        prefs={},
+        custom_title=title if title and title != feed.title else None,
+    )
+    sub.feed = feed
+    sub.collections = collections
+    db_session.add(sub)
+    db_session.commit()
+    return sub
+
+
 # ---------------------------------------------------------------- discovery
 
 @bp.post("/discover")
@@ -151,33 +192,21 @@ def create_subscription():
 
     from ..services.fetcher import FetchError, ensure_feed
 
-    try:
-        feed = ensure_feed(db_session, url, title=title)
-    except FetchError as e:
-        db_session.rollback()
-        raise api_error(422, "fetch_failed", str(e) or "No feed found at that URL")
-
-    dup = db_session.execute(
-        select(Subscription.id).where(Subscription.user_id == user.id, Subscription.feed_id == feed.id)
-    ).first()
-    if dup:
-        db_session.commit()  # keep whatever the fetch refreshed
-        raise api_error(409, "conflict", "You are already subscribed to this feed", {"subscription_id": dup[0]})
-
-    max_pos = db_session.execute(
-        select(func.max(Subscription.position)).where(Subscription.user_id == user.id)
-    ).scalar()
-    sub = Subscription(
-        user_id=user.id,
-        feed_id=feed.id,
-        position=(max_pos + 1) if max_pos is not None else 0,
-        prefs={},
-        custom_title=title if title and title != feed.title else None,
-    )
-    sub.feed = feed
-    sub.collections = collections
-    db_session.add(sub)
-    db_session.commit()
+    # Two attempts: a concurrent request (double-click, or another user subscribing to the
+    # same new URL) can win the race to INSERT the Feed or the Subscription. The loser gets an
+    # IntegrityError; after a rollback the retry reuses the winner's Feed (or reports 409).
+    for attempt in (1, 2):
+        try:
+            sub = _subscribe(user.id, url, title, collections, ensure_feed)
+            break
+        except FetchError as e:
+            db_session.rollback()
+            raise api_error(422, "fetch_failed", str(e) or "No feed found at that URL")
+        except IntegrityError:
+            db_session.rollback()
+            if attempt == 2:
+                raise api_error(409, "conflict", "You are already subscribed to this feed")
+            collections = _user_collections(user.id, [c.id for c in collections])
     return jsonify(_one(sub)), 201
 
 
@@ -210,6 +239,7 @@ def update_subscription(sub_id: int):
         sub.prefs = dict(prefs or {})
     if "fetch_interval_minutes" in body:
         sub.feed.fetch_interval_minutes = _opt_int(body, "fetch_interval_minutes", 1)
+        _reschedule(sub.feed)
     if "retention_days" in body:
         sub.feed.retention_days = _opt_int(body, "retention_days", 0)
     db_session.commit()

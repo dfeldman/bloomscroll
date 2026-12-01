@@ -62,7 +62,13 @@ def test_rss20_articles(ctx, web):
     assert a.word_count > 10 and a.excerpt.startswith("The booster touched down")
     # published converted to naive UTC (+0100 -> 13:30)
     assert a.published_at.hour == 13 and a.published_at.tzinfo is None
-    # image priority: media:thumbnail first; cached
+    # image priority: media:thumbnail first; cached (deferred to the fetch pool for new feeds)
+    deadline = time.time() + 5
+    while fetcher.inflight_feed_ids() and time.time() < deadline:
+        time.sleep(0.02)
+    ctx.expire_all()
+    items = items_of(ctx, feed)
+    a = items["tech-example-1001"]
     assert a.image_remote_url == "https://cdn.example.com/thumbs/rocket.jpg"
     assert a.image_path and a.image_path.startswith("items/") and a.image_color
     assert tags_of(ctx, a) == ["rockets-&-launches", "space"]
@@ -140,6 +146,9 @@ def test_upsert_dedupe_and_update(ctx, web):
 def test_ensure_feed_reuses_existing(ctx, web):
     web.feed(RSS, "rss20_articles.xml")
     f1 = ensure_feed(ctx, RSS)
+    deadline = time.time() + 5  # let the deferred image caching (fetch pool) finish
+    while fetcher.inflight_feed_ids() and time.time() < deadline:
+        time.sleep(0.02)
     n = len(web.calls)
     f2 = ensure_feed(ctx, "tech.example.com/feed/")
     assert f1.id == f2.id and len(web.calls) == n
@@ -393,3 +402,80 @@ def test_guids_stable_across_redirect_changes(ctx, web):
     fetcher._content_hashes.clear()
     r = refresh_feed(ctx, feed, force=True)
     assert r.new_items == 0 and len(items_of(ctx, feed)) == 2
+
+
+def test_ensure_feed_redirect_to_https_dedupes(ctx, web):
+    """Regression: http://x/feed (redirecting to https) and https://x/feed became two Feeds."""
+    from test_fetch_helpers import FakeResponse
+
+    body = fixture_bytes("rss20_articles.xml")
+    web.feed(RSS, "rss20_articles.xml")
+    https_feed = ensure_feed(ctx, RSS)
+    http_url = RSS.replace("https://", "http://")
+    web.route(http_url, lambda url, h: FakeResponse(RSS, 200, body, {"Content-Type": "application/rss+xml"}))
+    assert ensure_feed(ctx, http_url).id == https_feed.id
+    assert ctx.query(Feed).count() == 1
+
+
+def test_ensure_feed_scheme_upgrade_stores_https(ctx, web):
+    from test_fetch_helpers import FakeResponse
+
+    body = fixture_bytes("rss20_articles.xml")
+    web.route("http://up.example/feed", lambda url, h: FakeResponse("https://up.example/feed", 200, body,
+                                                                    {"Content-Type": "application/rss+xml"}))
+    web.route("https://up.example/feed", body, content_type="application/rss+xml")
+    feed = ensure_feed(ctx, "http://up.example/feed")
+    assert feed.url == "https://up.example/feed"
+    assert ensure_feed(ctx, "https://up.example/feed").id == feed.id
+
+
+def test_new_feed_with_artwork_defers_favicon_lookup(ctx, web, monkeypatch):
+    """Regression: subscribing to a podcast whose website is slow took ~17s (of the ~20s budget)
+    because the site page + favicon were fetched synchronously although the feed has artwork
+    (and item thumbnails made it worse: ~28s for Darknet Diaries). Both are now cached on the
+    fetch pool right after ensure_feed returns."""
+    import time as _time
+
+    real_async = fetcher._cache_images_async
+    deferred = []
+    monkeypatch.setattr(fetcher, "_cache_images_async", lambda *a: deferred.append(a))
+    web.feed(POD, "podcast_itunes.xml")
+    web.image("https://pod.example.com/art/show-3000.jpg", png_bytes((120, 20, 160), (1200, 1200)))
+    feed = ensure_feed(ctx, POD)
+    assert feed.image_path  # artwork still cached synchronously
+    site = feed.site_url
+    assert len(deferred) == 1 and deferred[0][1] == feed.id and deferred[0][3]  # favicon deferred
+    fetched = [u for u, _h in web.calls]
+    assert site not in fetched and not any("favicon" in u for u in fetched)  # nothing inline
+    thumbs = [u for _id, u in deferred[0][2]]
+    assert "https://pod.example.com/art/ep12.jpg" in thumbs and not set(thumbs) & set(fetched)
+    ctx.commit()
+
+    web.route(site, b'<html><head><link rel="icon" sizes="64x64" href="/fav.png"></head></html>',
+              content_type="text/html")
+    web.image(site.rstrip("/") + "/fav.png", png_bytes((10, 200, 10), (64, 64)))
+    real_async(*deferred[0])
+    deadline = _time.time() + 5
+    while fetcher.inflight_feed_ids() and _time.time() < deadline:
+        _time.sleep(0.02)
+    ctx.expire_all()
+    assert ctx.get(Feed, feed.id).favicon_path
+
+
+def test_ensure_feed_parses_feed_once(ctx, web, monkeypatch):
+    """Perf regression: the initial subscribe parsed the document twice (detection + refresh);
+    a 2000-episode podcast took ~9s per parse."""
+    from app.services import discovery
+
+    n = {"parse": 0}
+    real = fetcher.parse_feed_bytes
+
+    def counting(*a, **k):
+        n["parse"] += 1
+        return real(*a, **k)
+
+    monkeypatch.setattr(fetcher, "parse_feed_bytes", counting)
+    web.feed(RSS, "rss20_articles.xml")
+    feed = ensure_feed(ctx, RSS)
+    assert feed.title == "Example Tech Daily" and n["parse"] == 1
+    assert discovery.parse_feed_bytes is real

@@ -4,11 +4,12 @@ from __future__ import annotations
 import re
 
 from flask import Blueprint, jsonify
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from ..db import db_session
-from ..models import Feed, Subscription, User
-from ..serializers import effective_user_settings, merge_settings, serialize_user
+from ..models import Subscription, User
+from ..serializers import SETTINGS_SECTIONS, effective_user_settings, merge_settings, serialize_user
 from . import api_error, current_user, json_body
 
 bp = Blueprint("users", __name__)
@@ -38,6 +39,15 @@ def _clean_color(raw) -> str:
     return raw.lower()
 
 
+def _commit_or_conflict(name: str) -> None:
+    """Commit; a concurrent request that took the same name first -> 409, not 500."""
+    try:
+        db_session.commit()
+    except IntegrityError:
+        db_session.rollback()
+        raise api_error(409, "conflict", f"A user named '{name}' already exists")
+
+
 def _ensure_unique_name(name: str, exclude_id: int | None = None) -> None:
     stmt = select(User.id).where(func.lower(User.name) == name.lower())
     if exclude_id is not None:
@@ -61,7 +71,7 @@ def create_user():
     if body.get("avatar_color") is not None:
         user.avatar_color = _clean_color(body["avatar_color"])
     db_session.add(user)
-    db_session.commit()
+    _commit_or_conflict(name)
     return jsonify(serialize_user(user)), 201
 
 
@@ -75,7 +85,7 @@ def update_user(user_id: int):
         user.name = name
     if "avatar_color" in body and body["avatar_color"] is not None:
         user.avatar_color = _clean_color(body["avatar_color"])
-    db_session.commit()
+    _commit_or_conflict(user.name)
     return jsonify(serialize_user(user))
 
 
@@ -84,22 +94,26 @@ def delete_user(user_id: int):
     user = _get_user(user_id)
     if db_session.query(User).count() <= 1:
         raise api_error(400, "bad_request", "Cannot delete the last user")
-    feed_ids = set(
-        db_session.execute(select(Subscription.feed_id).where(Subscription.user_id == user.id)).scalars()
-    )
+    from .subscriptions import delete_feed_if_orphaned
+
+    rows = db_session.execute(
+        select(Subscription.feed_id, Subscription.custom_image_path).where(Subscription.user_id == user.id)
+    ).all()
     db_session.delete(user)
     db_session.flush()
-    # Drop feeds nobody subscribes to any more.
-    if feed_ids:
-        still = set(
-            db_session.execute(
-                select(Subscription.feed_id).where(Subscription.feed_id.in_(feed_ids))
-            ).scalars()
-        )
-        orphans = feed_ids - still
-        if orphans:
-            db_session.execute(delete(Feed).where(Feed.id.in_(orphans)))
+    # Drop feeds nobody subscribes to any more (and their cached media), like DELETE /subscriptions.
+    for feed_id in {r.feed_id for r in rows}:
+        delete_feed_if_orphaned(feed_id)
     db_session.commit()
+    custom = [r.custom_image_path for r in rows if r.custom_image_path]
+    if custom:
+        try:
+            from ..services.images import delete_media
+
+            for p in custom:
+                delete_media(p)
+        except Exception:  # noqa: BLE001 - best effort
+            pass
     return "", 204
 
 
@@ -117,8 +131,16 @@ def get_my_settings():
 def patch_my_settings():
     user = current_user()
     body = json_body()
+    # Known sections (appearance/reading/podcast) must be objects; null resets one to defaults.
+    reset = [k for k in SETTINGS_SECTIONS if k in body and body[k] is None]
+    bad = [k for k in SETTINGS_SECTIONS if k in body and body[k] is not None and not isinstance(body[k], dict)]
+    if bad:
+        raise api_error(400, "bad_request", f"{', '.join(bad)} must be an object or null", {"keys": bad})
     # Store only the user's own values (merged over what they stored before); defaults are
     # applied on read so future default changes still reach users who never overrode them.
-    user.settings = merge_settings(user.settings or {}, body)
+    stored = merge_settings(user.settings or {}, {k: v for k, v in body.items() if k not in reset})
+    for k in reset:
+        stored.pop(k, None)
+    user.settings = stored
     db_session.commit()
     return jsonify(effective_user_settings(user))

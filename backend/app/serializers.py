@@ -59,7 +59,12 @@ def merge_settings(base: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any
 
 
 def effective_user_settings(user: User) -> dict[str, Any]:
-    return merge_settings(DEFAULT_USER_SETTINGS, user.settings or {})
+    # A known section must stay an object for clients; ignore any non-object stored value.
+    stored = {
+        k: v for k, v in (user.settings or {}).items()
+        if not (k in SETTINGS_SECTIONS and not isinstance(v, dict))
+    }
+    return merge_settings(DEFAULT_USER_SETTINGS, stored)
 
 
 # ---------------------------------------------------------------- users / collections

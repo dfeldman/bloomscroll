@@ -18,6 +18,8 @@ bp = Blueprint("system", __name__)
 
 VERSION = "1.0.0"
 MASK = "••••"
+# Integer settings for which 0 is meaningless (retention_days / min_items_per_feed may be 0).
+MIN_ONE = {"default_fetch_interval_minutes", "max_concurrent_fetches", "ai_max_tags_per_item"}
 
 
 def mask_key(key: str | None) -> str:
@@ -37,7 +39,7 @@ def _validate(key: str, value):
     if isinstance(default, bool):
         ok = isinstance(value, bool)
     elif isinstance(default, int):
-        ok = isinstance(value, int) and not isinstance(value, bool) and value >= 0
+        ok = isinstance(value, int) and not isinstance(value, bool) and value >= (1 if key in MIN_ONE else 0)
     elif isinstance(default, float):
         ok = isinstance(value, (int, float)) and not isinstance(value, bool)
     elif isinstance(default, str):

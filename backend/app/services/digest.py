@@ -178,8 +178,10 @@ def _digest_rows(session, user: User, *, collection_ids, subscription_ids, since
 
 
 def build_digest_html(session, user: User, *, collection_ids=None, subscription_ids=None, since=None, title=None,
-                      theme="auto") -> str:
+                      theme="auto", tz=None) -> str:
+    """`tz` (tzinfo) only affects the human date in the title (default: server local time)."""
     now = utcnow()
+    local_today = datetime.now(tz) if tz is not None else datetime.now()
     if since is None:
         since = now - timedelta(hours=24)
     theme = theme if theme in ("light", "dark", "auto") else "auto"
@@ -348,7 +350,7 @@ def build_digest_html(session, user: User, *, collection_ids=None, subscription_
         description=description,
         theme=theme,
         now_iso=now.replace(microsecond=0).isoformat() + "Z",
-        date_long=_long_date(now),
+        date_long=_long_date(local_today),
         since_iso=since.replace(microsecond=0).isoformat() + "Z",
         since_human=_human_time(since),
         sections=sections_out,

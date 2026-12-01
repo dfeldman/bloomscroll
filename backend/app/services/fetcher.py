@@ -478,8 +478,23 @@ def ensure_feed(session: Session, url: str, *, fetch: bool = True, title: str | 
 
     feed_url = url
     prefetched: FetchedDoc | None = None
-    if looks_like_feed(doc) and is_parsed_feed(parse_feed_bytes(doc)):
-        prefetched = doc
+    preparsed = None  # parse result reused by the initial refresh (big feeds take seconds to parse)
+    first = parse_feed_bytes(doc, base=url) if looks_like_feed(doc) else None
+    if first is not None and is_parsed_feed(first):
+        prefetched, preparsed = doc, first
+        try:
+            final = normalize_url(doc.url)
+        except ValueError:
+            final = url
+        if final != url:
+            # Redirected (e.g. http -> https): reuse a Feed already stored under the final URL
+            # instead of creating a duplicate of the same feed.
+            ex = session.execute(select(Feed).where(Feed.url == final)).scalar_one_or_none()
+            if ex is not None:
+                return ex
+            if final.split("://", 1)[1] == url.split("://", 1)[1]:
+                feed_url = final  # pure scheme upgrade: store the canonical https URL
+                preparsed = None  # guids must resolve against the stored URL: re-parse
     else:
         candidates = [u for u, _t in find_feed_links(doc.body, doc.url)]
         found = None
@@ -495,8 +510,9 @@ def ensure_feed(session: Session, url: str, *, fetch: bool = True, title: str | 
                 cdoc = http_get(cand)
             except (requests.RequestException, ValueError):
                 continue
-            if cdoc.status == 200 and looks_like_feed(cdoc) and is_parsed_feed(parse_feed_bytes(cdoc)):
-                found, prefetched = cand, cdoc
+            cparsed = parse_feed_bytes(cdoc, base=cand) if cdoc.status == 200 and looks_like_feed(cdoc) else None
+            if cparsed is not None and is_parsed_feed(cparsed):
+                found, prefetched, preparsed = cand, cdoc, cparsed
                 break
         if found is None:
             disc = discover_feeds(doc.url) if not candidates else []
@@ -512,7 +528,7 @@ def ensure_feed(session: Session, url: str, *, fetch: bool = True, title: str | 
     session.add(feed)
     session.flush()
     try:
-        result = _refresh(session, feed, force=True, prefetched=prefetched, new_feed=True)
+        result = _refresh(session, feed, force=True, prefetched=prefetched, new_feed=True, preparsed=preparsed)
     except FetchError:
         _discard_new_feed(session, feed)
         raise
@@ -537,7 +553,7 @@ def refresh_feed(session: Session, feed: Feed, *, force: bool = False) -> Refres
 
 
 def _refresh(session: Session, feed: Feed, *, force: bool = False, prefetched: FetchedDoc | None = None,
-             new_feed: bool = False) -> RefreshResult:
+             new_feed: bool = False, preparsed=None) -> RefreshResult:
     if feed.id is None:
         session.flush()
     feed_id = feed.id
@@ -545,7 +561,8 @@ def _refresh(session: Session, feed: Feed, *, force: bool = False, prefetched: F
     if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
         return RefreshResult(0, "A refresh of this feed is already in progress")
     try:
-        return _refresh_locked(session, feed, force=force, prefetched=prefetched, new_feed=new_feed)
+        return _refresh_locked(session, feed, force=force, prefetched=prefetched, new_feed=new_feed,
+                               preparsed=preparsed)
     finally:
         lock.release()
 
@@ -565,7 +582,7 @@ def _record_failure(session: Session, feed: Feed, message: str, *, commit: bool)
 
 
 def _refresh_locked(session: Session, feed: Feed, *, force: bool, prefetched: FetchedDoc | None,
-                    new_feed: bool) -> RefreshResult:
+                    new_feed: bool, preparsed=None) -> RefreshResult:
     app = _resolve_app()
     feed_id = feed.id
     commit_errors = not new_feed
@@ -595,7 +612,7 @@ def _refresh_locked(session: Session, feed: Feed, *, force: bool, prefetched: Fe
             raise FetchError(f"HTTP {doc.status} {_HTTP_REASONS.get(doc.status, '')}".strip())
         if not doc.body:
             raise FetchError("Empty response from server")
-        parsed = parse_feed_bytes(doc, base=feed.url)
+        parsed = preparsed if preparsed is not None and doc is prefetched else parse_feed_bytes(doc, base=feed.url)
         if not is_parsed_feed(parsed):
             if not looks_like_feed(doc):
                 raise FetchError("The address returned a web page, not an RSS or Atom feed")
@@ -626,6 +643,17 @@ def _refresh_locked(session: Session, feed: Feed, *, force: bool, prefetched: Fe
             return RefreshResult(0, _friendly_error(exc))
 
     # ---------------- phase 3+4: images (outside any write transaction)
+    if new_feed:
+        # Subscribing is synchronous (API budget ~20s): only the feed artwork is cached inline.
+        # Item thumbnails (up to 30 downloads) and, when there is artwork, the favicon lookup
+        # (site page + icon) are cached right afterwards on the fetch pool; until then the API
+        # serves the remote image URLs, as documented.
+        deferred_favicon = favicon_job if (artwork_job or feed.image_path) else None
+        if image_jobs or deferred_favicon:
+            _cache_images_async(app, feed_id, image_jobs, deferred_favicon)
+            image_jobs = []
+            if deferred_favicon:
+                favicon_job = None
     try:
         _cache_images(session, feed, app, image_jobs, artwork_job, favicon_job)
     except Exception:  # noqa: BLE001 - images are best effort
@@ -864,6 +892,39 @@ def _cache_images(session: Session, feed: Feed, app, image_jobs, artwork_job, fa
         if not feed.image_color and favicon.color:
             feed.image_color = favicon.color
     session.commit()
+
+
+def _cache_images_async(app, feed_id: int, image_jobs: list, favicon_job: dict | None) -> None:
+    """Run deferred image caching on the fetch pool (tracked in _inflight like a refresh)."""
+    with _inflight_lock:
+        owner = feed_id not in _inflight  # don't clear the marker of a refresh queued meanwhile
+        _inflight.add(feed_id)
+
+    def run():
+        from ..db import session_scope
+
+        with session_scope() as s:
+            feed = s.get(Feed, feed_id)
+            if feed is not None:
+                fav = favicon_job if not feed.favicon_path else None
+                _cache_images(s, feed, app, image_jobs, None, fav)
+
+    def job():
+        try:
+            _in_app_context(app, run)
+        except Exception:  # noqa: BLE001 - best effort
+            log.warning("deferred image caching failed for feed %s", feed_id, exc_info=True)
+        finally:
+            if owner:
+                with _inflight_lock:
+                    _inflight.discard(feed_id)
+
+    try:
+        _get_executor(_executor_workers or 4).submit(job)
+    except RuntimeError:  # executor shut down (interpreter exit)
+        if owner:
+            with _inflight_lock:
+                _inflight.discard(feed_id)
 
 
 # ------------------------------------------------------------------ background

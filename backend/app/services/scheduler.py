@@ -100,6 +100,14 @@ def start_scheduler(app) -> None:
         _scheduler = sched
         log.info("BloomScroll scheduler started")
 
+    # AI work queued by a previous process lived only in memory: pick it up again.
+    try:
+        from . import ai
+
+        threading.Thread(target=ai.resume_pending, name="bloomscroll-ai-resume", daemon=True).start()
+    except Exception:  # noqa: BLE001
+        log.warning("could not resume pending AI work", exc_info=True)
+
 
 def stop_scheduler() -> None:
     global _scheduler

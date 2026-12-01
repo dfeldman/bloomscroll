@@ -223,3 +223,99 @@ def test_list_subscriptions_counts(client):
     subs = client.get("/api/v1/subscriptions").get_json()
     assert [s["id"] for s in subs] == [s2, s1]
     assert subs[1]["unread_count"] == 4 and subs[0]["unread_count"] == 0 and subs[0]["total_count"] == 0
+
+
+def _racing_fetcher(monkeypatch, *, winner_user=None):
+    """ensure_feed that loses the race: while it 'fetches', a concurrent request commits the
+    same Feed (and, if winner_user is given, that user's Subscription to it)."""
+    mod = fake_service(monkeypatch, "fetcher")
+    ensure_exc(mod, "FetchError")
+    state = {"raced": False}
+
+    def ensure_feed(session, url, *, fetch=True, title=None):
+        feed = session.query(Feed).filter_by(url=url).one_or_none()
+        if feed is not None:
+            return feed
+        if not state["raced"]:
+            state["raced"] = True
+            with session_scope() as other:  # the concurrent winner
+                f = Feed(url=url, title="Winner", kind="article")
+                other.add(f)
+                other.flush()
+                if winner_user is not None:
+                    other.add(Subscription(user_id=winner_user, feed_id=f.id, prefs={}))
+        feed = Feed(url=url, title="Loser", kind="article")
+        session.add(feed)
+        session.flush()  # IntegrityError: feeds.url is unique
+        return feed
+
+    monkeypatch.setattr(mod, "ensure_feed", ensure_feed, raising=False)
+
+
+def test_create_subscription_race_with_other_user_reuses_feed(client, monkeypatch):
+    """Regression: two users subscribing to the same new feed at once -> one got a 500."""
+    other = add_user("Other")
+    _racing_fetcher(monkeypatch, winner_user=other)
+    r = client.post("/api/v1/subscriptions", json={"url": "https://race.example/feed"})
+    assert r.status_code == 201, r.get_json()
+    assert r.get_json()["feed_title"] == "Winner"
+    with session_scope() as s:
+        assert s.query(Feed).filter_by(url="https://race.example/feed").count() == 1
+        assert s.query(Subscription).count() == 2
+
+
+def test_create_subscription_double_submit_is_409_not_500(client, monkeypatch):
+    """Regression: a double-clicked Subscribe produced a 500 for the second request."""
+    _racing_fetcher(monkeypatch, winner_user=1)
+    r = client.post("/api/v1/subscriptions", json={"url": "https://race.example/feed"})
+    assert r.status_code == 409, r.get_json()
+    assert r.get_json()["error"]["code"] == "conflict"
+    assert "subscription_id" in r.get_json()["error"]["details"]
+
+
+def test_collection_and_user_name_races_are_409(client, monkeypatch):
+    """Regression: concurrent creates with the same name passed the pre-check and hit the
+    UNIQUE constraint -> 500. Simulate by bypassing the pre-check."""
+    import app.api.collections as cols
+    import app.api.users as users_api
+
+    assert client.post("/api/v1/collections", json={"name": "Race"}).status_code == 201
+    real_apply = cols._apply_fields
+
+    def no_dup_check(c, body, user_id):
+        c.name = body["name"]
+
+    monkeypatch.setattr(cols, "_apply_fields", no_dup_check)
+    r = client.post("/api/v1/collections", json={"name": "Race"})
+    assert r.status_code == 409 and r.get_json()["error"]["code"] == "conflict"
+    monkeypatch.setattr(cols, "_apply_fields", real_apply)
+
+    assert client.post("/api/v1/users", json={"name": "Twin"}).status_code == 201
+    monkeypatch.setattr(users_api, "_ensure_unique_name", lambda name, exclude_id=None: None)
+    r = client.post("/api/v1/users", json={"name": "Twin"})
+    assert r.status_code == 409 and r.get_json()["error"]["code"] == "conflict"
+
+
+def test_patch_interval_reschedules_next_fetch(app, client):
+    from datetime import timedelta
+
+    from app.db import session_scope
+    from app.models import Feed, Subscription, User, utcnow
+
+    with session_scope() as s:
+        u = s.query(User).first()
+        now = utcnow()
+        f = Feed(url="https://example.com/interval.xml", title="I", last_fetched_at=now - timedelta(minutes=10),
+                 next_fetch_at=now + timedelta(hours=23), error_count=0)
+        s.add(f)
+        s.flush()
+        sub = Subscription(user_id=u.id, feed_id=f.id)
+        s.add(sub)
+        s.flush()
+        sid = sub.id
+    r = client.patch(f"/api/v1/subscriptions/{sid}", json={"fetch_interval_minutes": 15})
+    assert r.status_code == 200
+    nxt = r.get_json()["next_fetch_at"]
+    from datetime import datetime
+    dt = datetime.fromisoformat(nxt.replace("Z", ""))
+    assert dt <= utcnow() + timedelta(minutes=6)

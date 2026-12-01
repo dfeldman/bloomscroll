@@ -303,3 +303,52 @@ def test_ai_actions(client, monkeypatch, lib):
     r = client.post(f"/api/v1/items/{lib['a'][0]}/tag")
     assert r.status_code == 502 and r.get_json()["error"]["code"] == "ai_error"
     assert client.post("/api/v1/items/9999/tag").status_code == 404
+
+
+def test_q_treats_like_wildcards_literally(client, lib):
+    """Regression: '%' and '_' in q were LIKE wildcards, so q=% matched every item."""
+    with session_scope() as s:
+        s.get(Item, lib["a"][0]).title = "Save 100% today"
+        s.get(Item, lib["a"][1]).title = "snake_case naming"
+    assert ids(client.get("/api/v1/items", query_string={"q": "%"})) == [lib["a"][0]]
+    assert ids(client.get("/api/v1/items", query_string={"q": "100%"})) == [lib["a"][0]]
+    assert ids(client.get("/api/v1/items", query_string={"q": "_"})) == [lib["a"][1]]
+    assert ids(client.get("/api/v1/items", query_string={"q": "e_c"})) == [lib["a"][1]]
+    assert ids(client.get("/api/v1/items", query_string={"q": "\\"})) == []
+    tag_item(lib["a"][2], "c-plus")
+    assert client.get("/api/v1/tags", query_string={"q": "_"}).get_json() == []
+
+
+def test_patch_item_state_created_concurrently_is_not_a_500(client, lib, monkeypatch):
+    """Regression: two concurrent PATCHes of an item without an ItemState row both INSERTed it;
+    the loser failed with a UNIQUE constraint 500. Simulate losing that race deterministically:
+    the request saw no state row, but another request created one before our write."""
+    import app.api.items as items_api
+
+    iid = lib["p"][0]
+    set_state(1, iid, starred=True, playback_position=42.0)
+    real = items_api.get_visible_item
+
+    def stale(session, user_id, item_id):
+        item, sub, _st = real(session, user_id, item_id)
+        return item, sub, None
+
+    monkeypatch.setattr(items_api, "get_visible_item", stale)
+    r = client.patch(f"/api/v1/items/{iid}", json={"read": True})
+    assert r.status_code == 200, r.get_json()
+    body = r.get_json()
+    # the concurrent writer's values survive; ours is applied on top
+    assert body["read"] is True and body["starred"] is True and body["playback_position"] == 42.0
+    with session_scope() as s:
+        st = s.get(ItemState, (1, iid))
+        assert st.read is True and st.starred is True
+
+
+def test_patch_item_creates_state(client, lib):
+    iid = lib["a"][0]
+    r = client.patch(f"/api/v1/items/{iid}", json={"playback_position": 3.5})
+    assert r.status_code == 200
+    assert r.get_json()["playback_position"] == 3.5 and r.get_json()["read"] is False
+    with session_scope() as s:
+        st = s.get(ItemState, (1, iid))
+        assert st.playback_position == 3.5 and st.starred is False

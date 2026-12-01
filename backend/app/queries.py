@@ -33,6 +33,12 @@ class QueryError(ValueError):
     """Invalid filter value (mapped to 400 by the API layer)."""
 
 
+def like_pattern(term: str) -> str:
+    """`%term%` for a case-insensitive substring LIKE, with LIKE wildcards escaped (use escape="\\")."""
+    t = term.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{t}%"
+
+
 # ---------------------------------------------------------------- joins / predicates
 
 def _sub_join(user_id: int):
@@ -135,12 +141,12 @@ def apply_item_filters(stmt: Select, f: ItemFilters, *, has_state_join: bool = T
         elif state == "in_progress":
             stmt = stmt.where(in_progress_predicate())
     if f.q:
-        like = f"%{f.q.strip().lower()}%"
+        like = like_pattern(f.q)
         stmt = stmt.where(
             or_(
-                func.lower(func.coalesce(Item.title, "")).like(like),
-                func.lower(func.coalesce(Item.excerpt, "")).like(like),
-                func.lower(func.coalesce(Item.author, "")).like(like),
+                func.lower(func.coalesce(Item.title, "")).like(like, escape="\\"),
+                func.lower(func.coalesce(Item.excerpt, "")).like(like, escape="\\"),
+                func.lower(func.coalesce(Item.author, "")).like(like, escape="\\"),
             )
         )
     if f.since is not None:
@@ -308,5 +314,5 @@ def tag_counts(session: Session, user_id: int, *, limit: int = 100, q: str | Non
         .limit(limit)
     )
     if q:
-        stmt = stmt.where(Tag.name.like(f"%{q.strip().lower()}%"))
+        stmt = stmt.where(Tag.name.like(like_pattern(q), escape="\\"))
     return [(name, n) for name, n in session.execute(stmt)]

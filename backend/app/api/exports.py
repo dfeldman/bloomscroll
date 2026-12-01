@@ -46,8 +46,22 @@ def _bool_arg(name: str) -> bool:
     return (request.args.get(name) or "").strip().lower() in ("1", "true", "yes", "on")
 
 
-def _today() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+def _tz():
+    """Optional `tz` query param (IANA name, e.g. America/Chicago) for human dates in export
+    titles and filenames. Default: the server's local zone (TZ env), not UTC."""
+    name = (request.args.get("tz") or "").strip()
+    if not name:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+
+        return ZoneInfo(name)
+    except Exception:  # ZoneInfoNotFoundError, ValueError for malformed keys
+        raise api_error(400, "bad_request", f"Unknown time zone: {name}")
+
+
+def _today(tz=None) -> str:
+    return (datetime.now(tz) if tz is not None else datetime.now()).strftime("%Y-%m-%d")
 
 
 @bp.get("/export/opml")
@@ -92,11 +106,12 @@ def export_ebook_route():
         raise api_error(400, "bad_request", "'kind' must be 'article' or 'podcast'")
     limit = _int_arg("limit", 200, minimum=1)
     limit = min(limit or 200, 1000)
+    tz = _tz()
     data, item_ids = build_epub(
         db_session, user,
         subscription_id=_int_arg("subscription_id"),
         collection_id=_int_arg("collection_id"),
-        kind=kind, limit=limit, title=request.args.get("title") or None,
+        kind=kind, limit=limit, title=request.args.get("title") or None, tz=tz,
     )
     if not item_ids:
         raise api_error(404, "nothing_to_export", "There are no unread items to export")
@@ -109,7 +124,7 @@ def export_ebook_route():
             elif not st.read:
                 st.read, st.read_at = True, now
         db_session.commit()
-    resp = _download(data, "application/epub+zip", f"bloomscroll-unread-{_today()}.epub")
+    resp = _download(data, "application/epub+zip", f"bloomscroll-unread-{_today(tz)}.epub")
     resp.headers["X-Item-Count"] = str(len(item_ids))
     return resp
 
@@ -122,12 +137,13 @@ def export_digest_route():
     theme = (request.args.get("theme") or "auto").lower()
     if theme not in ("light", "dark", "auto"):
         raise api_error(400, "bad_request", "'theme' must be light, dark or auto")
+    tz = _tz()
     html = build_digest_html(
         db_session, user,
         collection_ids=_int_list_arg("collection_ids"),
         subscription_ids=_int_list_arg("subscription_ids"),
         since=parse_iso(request.args.get("since")),
         title=request.args.get("title") or None,
-        theme=theme,
+        theme=theme, tz=tz,
     )
-    return _download(html, "text/html", f"bloomscroll-digest-{_today()}.html")
+    return _download(html, "text/html", f"bloomscroll-digest-{_today(tz)}.html")

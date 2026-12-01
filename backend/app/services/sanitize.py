@@ -316,8 +316,40 @@ def html_to_text(html: str | None) -> str:
     return _WS_RE.sub(" ", text).strip()
 
 
+# Short blocks that are photo credits / captions rather than article text.
+_CREDIT_RE = re.compile(
+    r"^\s*(?:\|\s*)?(?:photo(?:graph)?s?|images?|illustrations?|pictures?|credits?|image\s+credit|"
+    r"photo\s+credit|video|graphic|art)\s*(?:by\b|:|\u00a9)",
+    re.I,
+)
+_CREDIT_CLASS_RE = re.compile(r"caption|credit|copyright|attribution", re.I)
+
+
+def _excerpt_text(html: str | None) -> str:
+    """Plain text for excerpts: like html_to_text but without figure captions / photo credits."""
+    if not html or "<" not in html:
+        return html_to_text(html)
+    try:
+        soup = BeautifulSoup(html, "html.parser")
+        for t in soup.find_all(["script", "style", "noscript", "template", "figcaption", "caption"]):
+            t.decompose()
+        for t in soup.find_all(class_=_CREDIT_CLASS_RE):
+            if not getattr(t, "decomposed", False):
+                t.decompose()
+        for t in soup.find_all(["p", "span", "small", "em", "i", "cite", "div"]):
+            if getattr(t, "decomposed", False):
+                continue
+            txt = t.get_text(" ", strip=True)
+            if txt and len(txt) <= 200 and _CREDIT_RE.match(txt):
+                t.decompose()
+        text = html_to_text(str(soup))
+    except Exception:  # pragma: no cover
+        return html_to_text(html)
+    return text or html_to_text(html)  # caption-only posts: keep the caption rather than nothing
+
+
 def make_excerpt(html: str | None, max_len: int = 320) -> str:
-    text = html_to_text(html)
+    text = _excerpt_text(html)
     if len(text) <= max_len:
         return text
     limit = max(1, max_len - 1)  # room for the ellipsis

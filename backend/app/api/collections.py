@@ -5,6 +5,7 @@ import re
 
 from flask import Blueprint, jsonify
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from ..db import db_session
@@ -47,6 +48,15 @@ def _get_collection(user_id: int, collection_id: int) -> Collection:
     if c is None:
         raise api_error(404, "not_found", "Collection not found")
     return c
+
+
+def _commit_or_conflict(name: str | None) -> None:
+    """Commit; a concurrent request that created the same (user, name) first -> 409, not 500."""
+    try:
+        db_session.commit()
+    except IntegrityError:
+        db_session.rollback()
+        raise api_error(409, "conflict", f"A collection named '{name}' already exists")
 
 
 def _one(user_id: int, c: Collection):
@@ -124,7 +134,7 @@ def create_collection():
     body = {k: v for k, v in body.items() if k != "position"}
     _apply_fields(c, body, user.id)
     db_session.add(c)
-    db_session.commit()
+    _commit_or_conflict(c.name)
     return _one(user.id, c), 201
 
 
@@ -133,7 +143,7 @@ def update_collection(collection_id: int):
     user = current_user()
     c = _get_collection(user.id, collection_id)
     _apply_fields(c, json_body(), user.id)
-    db_session.commit()
+    _commit_or_conflict(c.name)
     return _one(user.id, c)
 
 

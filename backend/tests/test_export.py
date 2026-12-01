@@ -427,3 +427,26 @@ def test_digest_image_budget(app, library, no_network, monkeypatch):
         html = digest.build_digest_html(db_session, user)
     assert "omitted to keep this file small" in html
     assert not re.search(r'\ssrc\s*=\s*["\']?https?:', html)
+
+
+def test_export_tz_param_sets_local_date(client, library, no_network):
+    """Filenames/titles used the UTC date (a US evening digest titled for 'tomorrow'). With
+    ?tz=<IANA> they use that zone; without it, the server's local zone."""
+    from zoneinfo import ZoneInfo
+
+    for zone in ("Pacific/Kiritimati", "Pacific/Pago_Pago"):  # UTC+14 / UTC-11: dates differ from each other
+        today = datetime.now(ZoneInfo(zone))
+        r = client.get(f"/api/v1/export/digest?tz={zone}", headers=H(library["user"]))
+        assert r.status_code == 200
+        assert f'bloomscroll-digest-{today:%Y-%m-%d}.html' in r.headers["Content-Disposition"]
+        assert f"{today:%B} {today.day}, {today.year}" in r.get_data(as_text=True)
+        r = _epub(client, library["user"], tz=zone)
+        assert r.status_code == 200
+        assert f'bloomscroll-unread-{today:%Y-%m-%d}.epub' in r.headers["Content-Disposition"]
+    local = datetime.now()
+    r = client.get("/api/v1/export/digest", headers=H(library["user"]))
+    assert f"bloomscroll-digest-{local:%Y-%m-%d}.html" in r.headers["Content-Disposition"]
+    for bad in ("Mars/Olympus", "../etc", "x" * 300):
+        r = client.get(f"/api/v1/export/digest?tz={bad}", headers=H(library["user"]))
+        assert r.status_code == 400 and r.get_json()["error"]["code"] == "bad_request"
+        assert _epub(client, library["user"], tz=bad).status_code == 400
