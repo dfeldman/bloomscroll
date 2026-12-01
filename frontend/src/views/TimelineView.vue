@@ -5,12 +5,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDebounceFn, useIntersectionObserver, useLocalStorage, useResizeObserver } from '@vueuse/core'
 import {
-  AlertTriangle, ArrowDownWideNarrow, Calendar, List, ArrowUpNarrowWide, CheckCheck, CloudOff, ExternalLink, Folder, Hash, Inbox,
+  AlertTriangle, ArrowUp, ArrowDownWideNarrow, Calendar, List, ArrowUpNarrowWide, CheckCheck, CloudOff, ExternalLink, Folder, Hash, Inbox,
   LayoutGrid, MoreHorizontal, Newspaper, PartyPopper, RefreshCw, Rows3, Rss, ScrollText, Search, Settings2, Star, Sun,
   X,
 } from 'lucide-vue-next'
 import { api } from '@/api/client'
-import type { GroupBy, ItemState, ItemSummary, ViewMode } from '@/api/types'
+import type { Counts, GroupBy, ItemState, ItemSummary, ViewMode } from '@/api/types'
 import { useItemsStore, queryKey, type TimelineQuery, type TimelineScope } from '@/stores/items'
 import { useLibraryStore } from '@/stores/library'
 import { useSessionStore } from '@/stores/session'
@@ -278,6 +278,39 @@ const unreadCount = computed<number | null>(() => {
   }
 })
 
+// ---- live "N new stories" pill --------------------------------------------------------------
+// library.counts is replaced (new object) only when counts are refetched from the server; local
+// optimistic bumps mutate it in place. So comparing old vs new objects isolates server-side arrivals.
+function scopeUnreadIn(c: Counts): number | null {
+  switch (scope.value) {
+    case 'all':
+      return c.unread
+    case 'feed':
+      return routeId.value != null ? c.subscriptions[String(routeId.value)] ?? 0 : null
+    case 'collection':
+      return routeId.value != null ? c.collections[String(routeId.value)] ?? 0 : null
+    default:
+      return null
+  }
+}
+const newStories = ref(0)
+watch(
+  () => library.counts,
+  (next, prev) => {
+    if (!prev || next === prev) return
+    const a = scopeUnreadIn(prev)
+    const b = scopeUnreadIn(next)
+    if (a != null && b != null && b > a) newStories.value += b - a
+  },
+)
+watch(scopeKey, () => (newStories.value = 0))
+async function showNewStories() {
+  newStories.value = 0
+  const t = root.value ? getScrollParent(root.value) : null
+  if (t) setScrollTop(t, 0)
+  await store.reload()
+}
+
 const subtitle = computed(() => {
   const n = unreadCount.value
   const fmt = (x: number) => x.toLocaleString()
@@ -355,6 +388,7 @@ async function refresh() {
     ui.toast(`Refresh failed: ${e instanceof Error ? e.message : 'error'}`, 'error')
   }
   await store.reload()
+  newStories.value = 0
   refreshing.value = false
 }
 
@@ -549,6 +583,12 @@ const emptyKind = computed(() => {
     :style="{ '--tint': tint || undefined, '--tl-header-h': barH + 'px' }"
   >
     <div class="tl-list">
+      <Transition name="newpill">
+        <button v-if="newStories > 0" type="button" class="new-pill" @click="showNewStories">
+          <ArrowUp :size="15" :stroke-width="2.5" />
+          {{ newStories }} new {{ newStories === 1 ? 'story' : 'stories' }}
+        </button>
+      </Transition>
       <!-- ============ hero ============ -->
       <section ref="hero" class="hero" :class="`hero-${scope}`">
         <div class="hero-wash" aria-hidden="true" />
@@ -788,6 +828,18 @@ const emptyKind = computed(() => {
 </template>
 
 <style scoped>
+.new-pill {
+  position: fixed; z-index: 30; left: calc(var(--app-left-offset, 0px) + (100vw - var(--app-left-offset, 0px)) / 2);
+  top: calc(var(--app-top-offset, 0px) + var(--tl-header-h, 56px) + var(--space-3));
+  transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 var(--space-4);
+  border: none; border-radius: 999px; cursor: pointer;
+  background: var(--accent); color: var(--accent-contrast);
+  font-size: var(--fs-sm); font-weight: 650; box-shadow: var(--shadow-lg);
+}
+.new-pill:hover { background: color-mix(in oklab, var(--accent) 88%, black); }
+.newpill-enter-active, .newpill-leave-active { transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease-spring); }
+.newpill-enter-from, .newpill-leave-to { opacity: 0; transform: translate(-50%, -10px); }
 .tl { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100%; }
 .tl.split { grid-template-columns: minmax(340px, 40%) minmax(0, 1fr); }
 @media (min-width: 1440px) { .tl.split { grid-template-columns: minmax(380px, 36%) minmax(0, 1fr); } }
