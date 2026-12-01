@@ -241,8 +241,10 @@ export const usePlayerStore = defineStore('player', () => {
     rate.value = v
     if (audio) audio.playbackRate = v
     updatePositionState(true)
-    session.updateSettings({ podcast: { playback_rate: v } }).catch(() => {})
+    if (rateTimer) clearTimeout(rateTimer)
+    rateTimer = setTimeout(() => session.updateSettings({ podcast: { playback_rate: rate.value } }).catch(() => {}), 400)
   }
+  let rateTimer: ReturnType<typeof setTimeout> | null = null
 
   // ---------------------------------------------------------------- queue
   function isQueued(id: ID) {

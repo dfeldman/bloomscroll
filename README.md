@@ -21,6 +21,18 @@ A beautiful, self-hosted RSS / Atom / podcast reader for your home network.
 docker compose up -d --build
 ```
 
+Or with Podman:
+
+```bash
+podman build --format docker -t bloomscroll .
+```
+
+```bash
+podman run -d --name bloomscroll -p 8000:8000 -v bloomscroll-data:/data --restart unless-stopped bloomscroll
+```
+
+(`--format docker` keeps the image's HEALTHCHECK, which the OCI format drops.)
+
 Open http://localhost:8000 (or `http://<your-server>:8000` from other devices). Data (SQLite DB and cached media) lives in the `bloomscroll-data` volume.
 
 ## Development

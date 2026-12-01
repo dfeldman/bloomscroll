@@ -9,6 +9,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { api, ApiError } from '@/api/client'
 import type { ID, Item, ItemQuery, ItemState, ItemSummary, MarkReadRequest } from '@/api/types'
 import { router } from '@/router'
+import { groupItems, type GroupMode } from '@/components/items/time'
 import { useLibraryStore } from './library'
 import { useUiStore } from './ui'
 
@@ -104,8 +105,15 @@ export const useItemsStore = defineStore('items', () => {
 
   let reqToken = 0
 
+  /** How the timeline is grouped (set by TimelineView from settings; 'feed' falls back to 'date' in feed scope). */
+  const groupBy = ref<GroupMode>('date')
+  /** Groups as displayed; each entry's `index` is its position in `ordered`. */
+  const groups = computed(() => groupItems(items.value, groupBy.value))
+  /** Items in VISUAL order (group by group) — selection, j/k and prev/next all use this. */
+  const ordered = computed<ItemSummary[]>(() => groups.value.flatMap((g) => g.items.map((e) => e.item)))
+
   const hasMore = computed(() => nextCursor.value != null)
-  const selected = computed(() => items.value[selectedIndex.value] ?? null)
+  const selected = computed(() => ordered.value[selectedIndex.value] ?? null)
   const unreadLoaded = computed(() => items.value.filter((i) => !i.read).length)
   const searchIsEmpty = computed(() => query.value?.scope === 'search' && !query.value.q?.trim())
 
@@ -365,6 +373,44 @@ export const useItemsStore = defineStore('items', () => {
     }
   }
 
+  /** Mark a set of loaded items read (e.g. one feed group), with Undo. */
+  async function markItemsRead(list: ItemSummary[], label?: string) {
+    const targets = list.filter((i) => !i.read)
+    if (!targets.length) return
+    const ids = targets.map((i) => i.id)
+    const lib = library()
+    for (const it of targets) {
+      eachCopy(it.id, (x) => (x.read = true))
+      lib.bumpUnread(it.subscription_id, -1, it.kind === 'podcast')
+    }
+    const revert = () => {
+      for (const it of targets) {
+        eachCopy(it.id, (x) => (x.read = false))
+        lib.bumpUnread(it.subscription_id, 1, it.kind === 'podcast')
+      }
+    }
+    try {
+      await api.items.markRead({ item_ids: ids, read: true })
+      invalidate()
+      const n = ids.length
+      ui().toast(`Marked ${n} ${label ? label + ' ' : ''}item${n === 1 ? '' : 's'} as read`, 'success', {
+        label: 'Undo',
+        run: async () => {
+          revert()
+          try {
+            await api.items.markRead({ item_ids: ids, read: false })
+          } catch (e) {
+            ui().toast(`Undo failed: ${e instanceof Error ? e.message : 'error'}`, 'error')
+            lib.refreshCounts().catch(() => {})
+          }
+        },
+      })
+    } catch (e) {
+      revert()
+      ui().toast(`Couldn’t mark as read: ${e instanceof Error ? e.message : 'error'}`, 'error')
+    }
+  }
+
   /** Generate an AI summary. Returns the updated item, or null if AI is disabled / failed. */
   async function summarize(id: ID): Promise<Item | null> {
     try {
@@ -393,19 +439,25 @@ export const useItemsStore = defineStore('items', () => {
 
   // ---------- selection ----------
   function select(index: number) {
-    if (!items.value.length) {
+    if (!ordered.value.length) {
       selectedIndex.value = -1
       return
     }
-    selectedIndex.value = Math.max(0, Math.min(items.value.length - 1, index))
+    selectedIndex.value = Math.max(0, Math.min(ordered.value.length - 1, index))
   }
   function indexOf(id: ID) {
-    return items.value.findIndex((i) => i.id === id)
+    return ordered.value.findIndex((i) => i.id === id)
   }
   function neighbor(id: ID, dir: 1 | -1): ItemSummary | null {
     const i = indexOf(id)
     if (i < 0) return null
-    return items.value[i + dir] ?? null
+    return ordered.value[i + dir] ?? null
+  }
+  function setGroupBy(mode: GroupMode) {
+    if (mode === groupBy.value) return
+    const keep = selected.value?.id
+    groupBy.value = mode
+    selectedIndex.value = keep != null ? indexOf(keep) : -1
   }
 
   function library() {
@@ -417,8 +469,8 @@ export const useItemsStore = defineStore('items', () => {
 
   return {
     query, key, items, nextCursor, total, loading, loadingMore, error, loaded, selectedIndex, openId, scrollTop,
-    restoredFromCache, details, hasMore, selected, unreadLoaded, searchIsEmpty,
+    restoredFromCache, details, groupBy, groups, ordered, hasMore, selected, unreadLoaded, searchIsEmpty,
     setQuery, loadMore, reload, invalidate, saveScroll, snapshot, findItem, fetchDetail, prefetchDetail,
-    markRead, toggleRead, toggleStar, markAllRead, summarize, select, indexOf, neighbor,
+    markRead, toggleRead, toggleStar, markAllRead, markItemsRead, summarize, select, indexOf, neighbor, setGroupBy,
   }
 })

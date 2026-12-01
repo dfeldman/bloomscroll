@@ -1,75 +1,15 @@
-// Curated collection icons (kebab-case lucide names → components) and colour swatches.
+// Collection icon helpers (backed by the shared set in components/ui/icons.ts) and colour swatches.
 // Other agents may import `collectionIcon()` to render a collection's icon consistently.
 import type { Component } from 'vue'
-import { resolveIcon } from '@/components/ui/icons'
-import {
-  Atom, Baby, Bike, BookOpen, Bot, Brain, Briefcase, Camera, Coffee, Coins, Code, Cpu, Dumbbell, Feather, Film,
-  FlaskConical, Folder, Gamepad2, Globe, GraduationCap, Hammer, Headphones, Heart, HeartPulse, House, Landmark, Leaf,
-  Library, Lightbulb, Megaphone, Mic, Mountain, Music, Newspaper, Palette, PawPrint, Plane, Podcast, Rocket, Rss, Scale,
-  Shield, Smartphone, Sparkles, Star, Sun, Tag, Telescope, TrendingUp, Trophy, Users, Utensils, Zap,
-} from 'lucide-vue-next'
+import { ICON_CHOICES, resolveIcon } from '@/components/ui/icons'
+import { Folder } from 'lucide-vue-next'
 
-export const COLLECTION_ICONS: Record<string, Component> = {
-  folder: Folder,
-  newspaper: Newspaper,
-  globe: Globe,
-  landmark: Landmark,
-  megaphone: Megaphone,
-  cpu: Cpu,
-  code: Code,
-  smartphone: Smartphone,
-  bot: Bot,
-  zap: Zap,
-  'flask-conical': FlaskConical,
-  atom: Atom,
-  telescope: Telescope,
-  rocket: Rocket,
-  brain: Brain,
-  briefcase: Briefcase,
-  'trending-up': TrendingUp,
-  coins: Coins,
-  scale: Scale,
-  shield: Shield,
-  palette: Palette,
-  feather: Feather,
-  'book-open': BookOpen,
-  library: Library,
-  camera: Camera,
-  film: Film,
-  music: Music,
-  headphones: Headphones,
-  mic: Mic,
-  podcast: Podcast,
-  'gamepad-2': Gamepad2,
-  trophy: Trophy,
-  dumbbell: Dumbbell,
-  bike: Bike,
-  mountain: Mountain,
-  plane: Plane,
-  leaf: Leaf,
-  sun: Sun,
-  'heart-pulse': HeartPulse,
-  utensils: Utensils,
-  coffee: Coffee,
-  house: House,
-  hammer: Hammer,
-  'paw-print': PawPrint,
-  baby: Baby,
-  users: Users,
-  'graduation-cap': GraduationCap,
-  lightbulb: Lightbulb,
-  sparkles: Sparkles,
-  star: Star,
-  heart: Heart,
-  tag: Tag,
-  rss: Rss,
-}
-
-export const ICON_NAMES = Object.keys(COLLECTION_ICONS)
+/** Icon names offered by the collection icon picker — the shared set the sidebar renders. */
+export const ICON_NAMES: string[] = ICON_CHOICES.map((c) => c.name)
 
 export function collectionIcon(name: string | null | undefined): Component {
   if (!name) return Folder
-  return COLLECTION_ICONS[name] ?? resolveIcon(name) ?? Folder
+  return resolveIcon(name) ?? Folder
 }
 
 /** Collection colour swatches (data values stored on the collection, applied via inline style). */
@@ -93,7 +33,7 @@ export function guessIcon(name: string): string {
     [/news|world|daily|politic/, 'newspaper'],
     [/tech|gadget|hardware/, 'cpu'],
     [/code|dev|program|software|web/, 'code'],
-    [/\bai\b|machine|robot|ml\b/, 'bot'],
+    [/\bai\b|machine|robot|ml\b/, 'cpu'],
     [/science|research|lab/, 'flask-conical'],
     [/space|astro|nasa/, 'rocket'],
     [/business|work|startup|career/, 'briefcase'],

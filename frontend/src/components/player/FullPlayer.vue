@@ -53,7 +53,7 @@ function setSleep(m: number | 'episode' | null) {
 const sleepLabel = computed(() => {
   const s = player.sleep
   if (!s) return 'Sleep'
-  if (s.kind === 'episode') return 'End of ep.'
+  if (s.kind === 'episode') return 'Ep. end'
   return formatClock(player.sleepRemaining)
 })
 
@@ -349,7 +349,7 @@ const sheetStyle = computed(() => {
 .err-box { display: flex; align-items: center; gap: var(--space-2); width: 100%; margin-top: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: color-mix(in oklab, var(--danger) 12%, transparent); color: var(--danger); font-size: var(--fs-sm); }
 .err-box span { flex: 1; }
 
-.transport { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: var(--space-2); width: 100%; margin-top: var(--space-4); }
+.transport { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: var(--space-2); width: 100%; margin-top: var(--space-4); }
 .transport > :first-child { justify-self: start; }
 .transport > :last-child { justify-self: end; }
 .big-skip { position: relative; width: 60px; height: 60px; border-radius: 50%; color: var(--text); }
@@ -362,6 +362,9 @@ const sheetStyle = computed(() => {
   font-size: var(--fs-xs); font-weight: 650; cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
+.pill { min-width: 0; max-width: 100%; overflow: hidden; }
+.pill > svg { flex: none; }
+.pill > span { overflow: hidden; text-overflow: ellipsis; }
 .pill:hover { color: var(--text); background: var(--surface); }
 .pill.on { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
 .tnum { font-variant-numeric: tabular-nums; }

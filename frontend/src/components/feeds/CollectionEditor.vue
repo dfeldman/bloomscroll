@@ -8,7 +8,7 @@ import { useUiStore } from '@/stores/ui'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import FeedArt from '@/components/ui/FeedArt.vue'
 import Spinner from '@/components/ui/Spinner.vue'
-import { COLLECTION_ICONS, COLOR_SWATCHES, ICON_NAMES, collectionIcon, guessIcon, randomSwatch } from './icons'
+import { COLOR_SWATCHES, ICON_NAMES, collectionIcon, guessIcon, randomSwatch } from './icons'
 import { errorMessage, hostOf } from './util'
 
 const props = defineProps<{ open: boolean; collection: Collection | null }>()
@@ -165,7 +165,7 @@ async function save() {
                 :title="n"
                 @click="pickIcon(n)"
               >
-                <component :is="COLLECTION_ICONS[n] ?? collectionIcon(n)" :size="18" />
+                <component :is="collectionIcon(n)" :size="18" />
               </button>
             </div>
           </div>
@@ -246,7 +246,7 @@ async function save() {
 .sw[aria-checked='true'], .sw.custom.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sw); }
 .sw.custom:not(.on) { background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
 
-.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; max-height: 196px; overflow-y: auto; padding: 4px; margin: -4px; }
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; max-height: 220px; overflow-y: auto; padding: 4px; margin: -4px; }
 .ic { height: 40px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; display: grid; place-items: center; color: var(--text-2); cursor: pointer; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .ic:hover { background: var(--surface-hover); color: var(--text); }
 .ic.on { background: color-mix(in oklab, var(--c, var(--accent)) 16%, transparent); color: var(--text); border-color: color-mix(in oklab, var(--accent) 40%, transparent); }

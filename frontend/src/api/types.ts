@@ -16,6 +16,7 @@ export type BuiltinFontId = 'inter' | 'system' | 'literata' | 'newsreader' | 'fr
 export type Density = 'compact' | 'comfortable' | 'spacious'
 export type RadiusStyle = 'sharp' | 'soft' | 'round'
 export type ViewMode = 'list' | 'cards' | 'magazine' | 'continuous'
+export type GroupBy = 'date' | 'feed' | 'none'
 
 /** A theme = a palette of CSS colour tokens. Keys map to CSS variables `--<key>` in tokens.css. */
 export interface ThemePalette {
@@ -67,6 +68,8 @@ export interface AppearanceSettings {
 
 export interface ReadingSettings {
   default_view: ViewMode
+  /** how timelines are grouped: by day, by feed, or a flat list */
+  group_by: GroupBy
   hide_read: boolean
   sort: 'newest' | 'oldest'
   mark_read_on_open: boolean
@@ -109,6 +112,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   },
   reading: {
     default_view: 'cards',
+    group_by: 'date',
     hide_read: true,
     sort: 'newest',
     mark_read_on_open: true,

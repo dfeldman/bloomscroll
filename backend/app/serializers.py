@@ -27,6 +27,7 @@ DEFAULT_USER_SETTINGS: dict[str, Any] = {
     },
     "reading": {
         "default_view": "cards",
+        "group_by": "date",
         "hide_read": True,
         "sort": "newest",
         "mark_read_on_open": True,

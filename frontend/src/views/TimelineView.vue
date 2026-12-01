@@ -63,6 +63,7 @@ const stateFilter = computed<ItemState>(() => {
   if (scope.value === 'starred') return 'starred'
   const q = String(route.query.state ?? '') as ItemState
   if (STATES.includes(q)) return q
+  if (scope.value === 'search') return 'all'
   return session.reading.hide_read ? 'unread' : 'all'
 })
 const order = computed<'newest' | 'oldest'>(() => {
@@ -539,7 +540,7 @@ const emptyKind = computed(() => {
                 <button v-if="searchText" type="button" class="icon-btn hs-clear" aria-label="Clear search" @click="searchText = ''"><X :size="18" /></button>
               </form>
               <p v-if="collection?.description" class="hero-desc">{{ collection.description }}</p>
-              <div v-if="subtitle" class="hero-meta"><span class="tabular">{{ subtitle }}</span></div>
+              <div v-if="subtitle && !store.searchIsEmpty" class="hero-meta"><span class="tabular">{{ subtitle }}</span></div>
             </div>
           </template>
         </div>
@@ -572,6 +573,14 @@ const emptyKind = computed(() => {
           aria-label="View mode"
           @update:model-value="setView"
         />
+        <button
+          class="icon-btn bar-wide"
+          :aria-label="order === 'newest' ? 'Newest first — switch to oldest first' : 'Oldest first — switch to newest first'"
+          :title="order === 'newest' ? 'Newest first' : 'Oldest first'"
+          @click="setOrder(order === 'newest' ? 'oldest' : 'newest')"
+        >
+          <ArrowDownWideNarrow v-if="order === 'newest'" :size="18" /><ArrowUpNarrowWide v-else :size="18" />
+        </button>
         <button class="icon-btn bar-wide" :aria-label="'Refresh'" title="Refresh (r)" :disabled="refreshing" @click="refresh">
           <RefreshCw :size="18" :class="{ spin: refreshing }" />
         </button>
@@ -654,7 +663,8 @@ const emptyKind = computed(() => {
           <!-- continuous -->
           <div v-else class="tl-continuous">
             <section v-for="g in groups" :key="g.key" class="tl-day">
-              <DayDivider :label="g.label" sticky />
+              <!-- not sticky here: articles land exactly under the toolbar on j/k -->
+              <DayDivider :label="g.label" />
               <ContinuousArticle
                 v-for="{ item, index } in g.items"
                 :key="item.id"

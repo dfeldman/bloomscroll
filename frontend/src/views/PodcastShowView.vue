@@ -219,7 +219,7 @@ const lastUpdated = computed(() => {
         </EmptyState>
 
         <div v-else class="ep-list">
-          <EpisodeRow v-for="it in eps.items.value" :key="it.id" :item="it" :show-feed="false" :show-art="!!it.image_url && it.image_url !== sub?.image_url" />
+          <EpisodeRow v-for="it in eps.items.value" :key="it.id" :item="it" :show-feed="false" />
           <div :ref="(el) => (eps.sentinel.value = el as HTMLElement | null)" class="sentinel" />
           <div v-if="eps.loadingMore.value" class="more"><Spinner :size="20" /></div>
           <div v-else-if="eps.hasMore.value" class="more">

@@ -379,13 +379,13 @@ const sortOptions: { value: Sort; label: string }[] = [
       <div v-if="selected.size > 0" class="bulk" role="toolbar" aria-label="Bulk actions">
         <span class="bulk-count"><strong>{{ selected.size }}</strong> selected</span>
         <div class="bulk-actions">
-          <button type="button" class="bbtn" @click="bulkMode = 'add'">
+          <button type="button" class="bbtn" title="Add to collection" aria-label="Add to collection" @click="bulkMode = 'add'">
             <FolderPlus :size="16" /><span>Add to collection</span>
           </button>
-          <button type="button" class="bbtn" :disabled="!removableCollections.length" @click="bulkMode = 'remove'">
+          <button type="button" class="bbtn" title="Remove from collection" aria-label="Remove from collection" :disabled="!removableCollections.length" @click="bulkMode = 'remove'">
             <FolderMinus :size="16" /><span>Remove</span>
           </button>
-          <button type="button" class="bbtn danger" @click="confirmBulkUnsub = true">
+          <button type="button" class="bbtn danger" title="Unsubscribe" aria-label="Unsubscribe" @click="confirmBulkUnsub = true">
             <Trash2 :size="16" /><span>Unsubscribe</span>
           </button>
         </div>

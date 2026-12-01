@@ -59,6 +59,7 @@ the client owns the semantics. Unknown keys are preserved.
   },
   "reading": {
     "default_view": "cards",    // list | cards | magazine | continuous
+    "group_by": "date",         // date | feed | none
     "hide_read": true,
     "sort": "newest",           // newest | oldest
     "mark_read_on_open": true,

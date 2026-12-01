@@ -126,3 +126,51 @@ export function hostname(url: string | null | undefined): string {
     return ''
   }
 }
+
+export type GroupMode = 'date' | 'feed' | 'none'
+
+export interface TimelineGroup<T> {
+  key: string
+  kind: GroupMode
+  label: string
+  /** feed groups only */
+  feed?: { subscription_id: number; title: string; image_url: string | null; color: string | null }
+  /** items with their index in the flattened visual order */
+  items: { item: T; index: number }[]
+}
+
+/**
+ * Group already-sorted items. 'date' = consecutive local days; 'feed' = one group per subscription,
+ * groups ordered by first appearance (i.e. their newest item for newest-first, oldest for oldest-first),
+ * items inside a group keep the timeline order; 'none' = one flat group.
+ * Indices refer to the flattened visual order (group by group), so keyboard nav follows what's on screen.
+ */
+export function groupItems<T extends ItemSummary>(items: T[], mode: GroupMode, now = Date.now()): TimelineGroup<T>[] {
+  let groups: TimelineGroup<T>[]
+  if (mode === 'feed') {
+    const byFeed = new Map<number, TimelineGroup<T>>()
+    groups = []
+    for (const item of items) {
+      let g = byFeed.get(item.subscription_id)
+      if (!g) {
+        g = {
+          key: `feed-${item.subscription_id}`,
+          kind: 'feed',
+          label: item.feed_title,
+          feed: { subscription_id: item.subscription_id, title: item.feed_title, image_url: item.feed_image_url, color: item.feed_image_color },
+          items: [],
+        }
+        byFeed.set(item.subscription_id, g)
+        groups.push(g)
+      }
+      g.items.push({ item, index: 0 })
+    }
+  } else if (mode === 'date') {
+    groups = groupByDay(items, now).map((g) => ({ key: g.key, kind: 'date' as const, label: g.label, items: g.items }))
+  } else {
+    groups = items.length ? [{ key: 'all', kind: 'none', label: '', items: items.map((item) => ({ item, index: 0 })) }] : []
+  }
+  let i = 0
+  for (const g of groups) for (const e of g.items) e.index = i++
+  return groups
+}
