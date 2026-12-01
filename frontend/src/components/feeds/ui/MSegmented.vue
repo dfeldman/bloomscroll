@@ -40,5 +40,6 @@ button {
 }
 button:hover { color: var(--text); }
 button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+:root[data-dark='true'] button.active { background: color-mix(in oklab, var(--text) 13%, var(--surface)); }
 .sm button { min-height: 28px; font-size: var(--fs-xs); padding: 0 var(--space-2); }
 </style>

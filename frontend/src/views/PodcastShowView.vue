@@ -171,7 +171,7 @@ const lastUpdated = computed(() => {
               <button class="btn hero-btn" type="button" :disabled="refreshing || !sub" title="Check for new episodes" @click="refresh">
                 <RefreshCw :size="16" :class="{ spin: refreshing }" /> <span class="lbl">Refresh</span>
               </button>
-              <DropdownMenu :items="menu" label="Show actions">
+              <DropdownMenu :items="menu" label="Show actions" :sheet-title="title">
                 <template #trigger="{ toggle, attrs }">
                   <button class="btn hero-btn icon-only" type="button" v-bind="attrs" aria-label="More actions" @click="toggle"><Ellipsis :size="18" /></button>
                 </template>

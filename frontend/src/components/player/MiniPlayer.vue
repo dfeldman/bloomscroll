@@ -128,9 +128,9 @@ function expand() {
   border: 1px solid var(--border);
   background:
     linear-gradient(100deg, color-mix(in oklab, var(--art) 9%, transparent), color-mix(in oklab, var(--art) 3%, transparent) 60%),
-    color-mix(in oklab, var(--surface) 80%, transparent);
-  backdrop-filter: blur(22px) saturate(1.6);
+    color-mix(in oklab, var(--surface) 82%, transparent);
   -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
   box-shadow: var(--shadow-lg);
 }
 .tinted .mini {

@@ -11,6 +11,7 @@ import { useUiStore } from '@/stores/ui'
 import { useLibraryStore } from '@/stores/library'
 import LogoMark from '@/components/ui/LogoMark.vue'
 import { searchFocusTick, useRouteTitle } from './shell'
+import { swapEnterFast, swapLeave } from '@/composables/safeTransition'
 
 const ui = useUiStore()
 const library = useLibraryStore()
@@ -62,7 +63,7 @@ watch(() => route.fullPath, () => (searching.value = false))
         <span v-if="!isHome && unreadElsewhere" class="menu-dot" />
       </button>
 
-      <Transition name="tb-fade" mode="out-in">
+      <Transition :css="false" @enter="swapEnterFast" @leave="swapLeave">
         <form v-if="searching" key="s" class="tb-search" role="search" @submit.prevent="submit">
           <Search class="tb-search-ico" :size="16" />
           <input ref="input" v-model="q" type="search" placeholder="Search articles" aria-label="Search articles" enterkeyhint="search" @keydown.esc="closeSearch" />
@@ -109,7 +110,5 @@ watch(() => route.fullPath, () => (searching.value = false))
 }
 .tb-search input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 .tb-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
-.tb-fade-enter-active, .tb-fade-leave-active { transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
-.tb-fade-enter-from, .tb-fade-leave-to { opacity: 0; transform: translateY(-3px); }
 @media (min-width: 768px) { .topbar { display: none; } }
 </style>

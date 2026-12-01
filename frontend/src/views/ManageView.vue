@@ -12,6 +12,7 @@ import CollectionsTab from '@/components/feeds/CollectionsTab.vue'
 import ImportPanel from '@/components/export/ImportPanel.vue'
 import ExportPanel from '@/components/export/ExportPanel.vue'
 import { errorMessage } from '@/components/feeds/util'
+import { swapEnter, swapLeave } from '@/composables/safeTransition'
 
 type Tab = 'feeds' | 'collections' | 'import' | 'export'
 const TABS: Tab[] = ['feeds', 'collections', 'import', 'export']
@@ -143,7 +144,7 @@ function onTabKey(e: KeyboardEvent) {
         </div>
       </template>
 
-      <Transition v-else name="tabfade" mode="out-in">
+      <Transition v-else :css="false" @enter="swapEnter" @leave="swapLeave">
         <FeedsTab v-if="tab === 'feeds'" key="feeds" />
         <CollectionsTab v-else-if="tab === 'collections'" key="collections" />
         <ImportPanel v-else-if="tab === 'import'" key="import" @goto="go" />
@@ -177,9 +178,6 @@ function onTabKey(e: KeyboardEvent) {
 .tcount { min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border); font-size: 11px; font-weight: 650; color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 .panel { min-width: 0; }
-.tabfade-enter-active, .tabfade-leave-active { transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
-.tabfade-enter-from { opacity: 0; transform: translateY(6px); }
-.tabfade-leave-to { opacity: 0; }
 
 /* skeleton */
 .sk { display: block; border-radius: var(--radius-sm); background: var(--skeleton); animation: shimmer 1.4s ease-in-out infinite; }

@@ -159,6 +159,7 @@ const uncollected = computed(() => library.uncollected)
           </div>
           <ActionMenu
             :label="`Actions for ${c.name}`"
+            :title="c.name"
             :items="[
               { label: 'Edit…', icon: Pencil, run: () => openEdit(c) },
               { label: 'Delete…', icon: Trash2, danger: true, run: () => (confirmDelete = c) },

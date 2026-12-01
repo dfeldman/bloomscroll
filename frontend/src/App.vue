@@ -43,6 +43,7 @@ import MobileTabBar from '@/components/layout/MobileTabBar.vue'
 import MobileDrawer from '@/components/layout/MobileDrawer.vue'
 import BootSplash from '@/components/layout/BootSplash.vue'
 import BootError from '@/components/layout/BootError.vue'
+import { makeSwapEnter, swapLeave } from '@/composables/safeTransition'
 import ShortcutsOverlay from '@/components/layout/ShortcutsOverlay.vue'
 import { requestSearchFocus, sidebarCollapsedPref, useRouteTitle } from '@/components/layout/shell'
 import ToastHost from '@/components/ui/ToastHost.vue'
@@ -81,6 +82,9 @@ function bootFade(el: Element, done: () => void, from: number, to: number) {
 }
 const onBootEnter = (el: Element, done: () => void) => bootFade(el, done, 0, 1)
 const onBootLeave = (el: Element, done: () => void) => bootFade(el, done, 1, 0)
+// Route swaps: frame-independent fade (see composables/safeTransition) so a page can never be left at
+// opacity 0 in a background tab; the outgoing page is removed at once.
+const routeEnter = makeSwapEnter(200, 0)
 
 async function load() {
   try {
@@ -266,7 +270,7 @@ onBeforeUnmount(() => {
 
       <main id="main" class="main" tabindex="-1">
         <RouterView v-slot="{ Component, route: r }">
-          <Transition name="route">
+          <Transition :css="false" @enter="routeEnter" @leave="swapLeave">
             <component :is="Component" :key="r.path" />
           </Transition>
         </RouterView>
@@ -313,10 +317,7 @@ onBeforeUnmount(() => {
 }
 .is-mobile .main { padding-left: var(--safe-left); }
 
-/* route transition: instant leave, gentle fade-in (opacity only — transforms would break position:fixed in views) */
-.route-enter-active { transition: opacity var(--dur) var(--ease); }
-.route-leave-active { display: none; }
-.route-enter-from { opacity: 0; }
+/* route transition: JS-driven (routeEnter / swapLeave) — instant leave, opacity-only fade-in */
 
 
 .nav-progress {

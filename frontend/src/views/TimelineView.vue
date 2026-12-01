@@ -659,10 +659,18 @@ const emptyKind = computed(() => {
           <EmptyState v-else-if="emptyKind === 'no-feeds'" :icon="Rss" title="Your reading list is empty" message="Subscribe to a site, blog or podcast and new stories will bloom here.">
             <button class="btn btn-primary" @click="ui.openAddFeed()">Add a feed</button>
           </EmptyState>
-          <EmptyState v-else-if="emptyKind === 'no-results'" :icon="Search" :title="`No results for “${searchQ}”`" message="Try a different word, or search all items instead of just unread ones.">
+          <EmptyState
+            v-else-if="emptyKind === 'no-results'"
+            :icon="Search"
+            :title="`No results for “${searchQ}”`"
+            :message="stateFilter !== 'all' ? 'Try a different word, or search all items instead of just unread ones.' : 'Nothing in your library matches that. Try a different word or a shorter phrase.'"
+          >
             <button v-if="stateFilter !== 'all'" class="btn" @click="setState('all')">Search all items</button>
           </EmptyState>
-          <EmptyState v-else-if="emptyKind === 'no-starred'" :icon="Star" title="Nothing starred yet" message="Star articles you want to keep — they’ll wait for you here." />
+          <EmptyState v-else-if="emptyKind === 'no-starred'" :icon="Star" title="Nothing starred yet" message="Tap the star on any article you want to keep — it’ll wait for you here.">
+            <RouterLink v-if="scope === 'starred'" class="btn" to="/">Browse your feeds</RouterLink>
+            <button v-else class="btn" @click="setState('all')">Show all articles</button>
+          </EmptyState>
           <EmptyState v-else-if="emptyKind === 'caught-up'" :icon="PartyPopper" title="You’re all caught up" message="No unread articles here. Enjoy the quiet, or browse what you’ve already read.">
             <button class="btn" @click="setState('all')">Show all articles</button>
             <button class="btn btn-ghost" :disabled="refreshing" @click="refresh"><RefreshCw :size="16" :class="{ spin: refreshing }" />Refresh</button>

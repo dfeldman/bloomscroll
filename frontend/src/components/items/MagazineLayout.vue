@@ -45,12 +45,13 @@ function cls(item: ItemSummary) {
         </div>
         <div class="lead-body">
           <div class="kicker">
+            <span class="dot kdot" aria-hidden="true" />
             <FeedArt :src="s.lead.feed_image_url" :title="s.lead.feed_title" :color="s.lead.feed_image_color" :size="20" rounded="sm" />
             <span class="feed">{{ s.lead.feed_title }}</span>
             <span class="sep">·</span>
             <time :datetime="s.lead.published_at" :title="dateTimeTitle(s.lead.published_at)">{{ relativeTime(s.lead.published_at) }}</time>
           </div>
-          <h2 class="lead-title"><span class="dot" aria-hidden="true" />{{ s.lead.title || 'Untitled' }}</h2>
+          <h2 class="lead-title">{{ s.lead.title || 'Untitled' }}</h2>
           <p v-if="s.lead.excerpt" class="lead-excerpt">{{ s.lead.excerpt }}</p>
           <div class="byline">
             <span v-if="s.lead.author">By {{ s.lead.author }}</span>
@@ -70,10 +71,11 @@ function cls(item: ItemSummary) {
           <a class="hit" :href="`/item/${f.id}`" :aria-label="f.title || 'Untitled'" @click="onClick($event, f)" />
           <div v-if="f.image_url" class="feature-media"><img :src="f.image_url" alt="" loading="lazy" decoding="async" /></div>
           <div class="kicker">
+            <span class="dot kdot" aria-hidden="true" />
             <span class="feed">{{ f.feed_title }}</span><span class="sep">·</span>
             <time :datetime="f.published_at">{{ relativeTime(f.published_at) }}</time>
           </div>
-          <h3 class="feature-title"><span class="dot" aria-hidden="true" />{{ f.title || 'Untitled' }}</h3>
+          <h3 class="feature-title">{{ f.title || 'Untitled' }}</h3>
           <p v-if="f.excerpt" class="feature-excerpt">{{ f.excerpt }}</p>
         </article>
       </div>
@@ -122,6 +124,8 @@ time { white-space: nowrap; }
 .pod { color: var(--accent); flex: none; }
 .dot { display: none; width: 0.42em; height: 0.42em; border-radius: 50%; background: var(--unread); margin-right: 0.4em; vertical-align: 0.2em; }
 .unread .dot { display: inline-block; }
+/* lead + feature: the unread dot lives in the kicker row, not in front of the big headline */
+.kdot { flex: none; width: 7px; height: 7px; margin: 0 2px 0 0; vertical-align: middle; box-shadow: 0 0 0 3px color-mix(in oklab, var(--unread) 18%, transparent); }
 
 /* lead */
 .lead { display: grid; gap: var(--space-4); }

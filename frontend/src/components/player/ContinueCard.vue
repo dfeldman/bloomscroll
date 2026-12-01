@@ -56,7 +56,7 @@ function onPlay() {
   transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 .cc:hover .cc-art { transform: translateY(-2px); box-shadow: 0 16px 36px color-mix(in oklab, var(--art) 28%, transparent), var(--shadow-md); }
-.cc-play { position: absolute; right: 10px; bottom: 14px; border-radius: 50%; background: color-mix(in oklab, var(--bg) 70%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 2px; }
+.cc-play { position: absolute; right: 10px; bottom: 14px; border-radius: 50%; background: color-mix(in oklab, var(--bg) 70%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); padding: 2px; }
 .cc-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: color-mix(in oklab, var(--bg) 50%, transparent); }
 .cc-bar span { position: absolute; inset: 0; background: var(--accent); transform-origin: left; }
 .cc-feed { margin-top: var(--space-3); font-size: var(--fs-xs); font-weight: 650; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

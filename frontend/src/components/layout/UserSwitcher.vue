@@ -20,7 +20,7 @@ function pick(id: number, close: () => void) {
 </script>
 
 <template>
-  <DropdownMenu :items="items" align="start" placement="top" :width="248" label="Switch user">
+  <DropdownMenu :items="items" align="start" placement="top" :width="248" label="Switch user" :sheet-title="null">
     <template #trigger="{ toggle, attrs, open }">
       <button
         class="who"

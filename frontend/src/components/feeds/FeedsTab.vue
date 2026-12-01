@@ -463,7 +463,10 @@ const sortOptions: { value: Sort; label: string }[] = [
 .sort svg { position: absolute; left: 10px; pointer-events: none; }
 .sort select { appearance: none; min-height: 40px; padding: 0 12px 0 32px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); font-size: var(--fs-sm); font-weight: 550; color: var(--text-2); cursor: pointer; }
 .sort select:focus { outline: none; box-shadow: var(--focus-ring); }
-.select-btn.on { color: var(--accent); background: var(--accent-soft); }
+/* same bordered surface as the sort select beside it */
+.select-btn { min-height: 40px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text-2); font-size: var(--fs-sm); }
+.select-btn:hover { background: var(--surface-hover); color: var(--text); }
+.select-btn.on { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
 
 .chips { display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--space-4) * -1); padding: 2px var(--space-4); mask-image: linear-gradient(90deg, transparent 0, black var(--space-4), black calc(100% - var(--space-5)), transparent); }
 .chips::-webkit-scrollbar { display: none; }

@@ -20,7 +20,15 @@ defineProps<{ label: string; count?: number; sticky?: boolean }>()
 }
 .day.sticky {
   position: sticky; top: calc(var(--app-top-offset, 0px) + var(--tl-header-h, 0px)); z-index: 4;
-  background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 70%, color-mix(in oklab, var(--bg) 0%, transparent) 100%);
+  /* frosted band that reads as part of the sticky timeline header — no half-transparent fade for
+     scrolled headlines to show through behind the label */
+  background: color-mix(in oklab, var(--bg) 90%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
+}
+/* short feather under the band so it doesn't end on a hard edge */
+.day.sticky::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 8px; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--bg) 70%, transparent), transparent);
 }
 .label { color: var(--text-2); white-space: nowrap; }
 .rule { flex: 1; height: 1px; background: var(--border); }

@@ -42,12 +42,27 @@ const swiping = ref(false)
 function close() {
   ui.playerExpanded = false
 }
+// Desktop (>= 900px): speed / sleep open as compact popovers anchored above their pill, so the layout
+// never jumps. Phones keep the inline panel (the sheet scrolls), brought into view when opened.
+const isWide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches
 function togglePanel(p: 'speed' | 'sleep', e?: MouseEvent) {
   panel.value = panel.value === p ? null : p
-  // On short viewports the inline panel opens below the fold — bring it into view.
+  if (!panel.value || isWide()) return
   const host = (e?.currentTarget as HTMLElement | undefined)?.closest('.fp-main, .fp-body')
-  if (panel.value) nextTick(() => host?.querySelector('.panel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  nextTick(() => host?.querySelector('.panel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
 }
+// Outside click closes the desktop popover (clicks on the pills themselves toggle via togglePanel).
+function onDocPointer(e: PointerEvent) {
+  if (!panel.value || !isWide()) return
+  const t = e.target as HTMLElement | null
+  if (t?.closest('.panel, .pill')) return
+  panel.value = null
+}
+watch(panel, (p) => {
+  if (typeof document === 'undefined') return
+  if (p) document.addEventListener('pointerdown', onDocPointer, true)
+  else document.removeEventListener('pointerdown', onDocPointer, true)
+})
 function setSleep(m: number | 'episode' | null) {
   player.setSleepTimer(m)
   panel.value = null
@@ -88,6 +103,7 @@ watch(
 )
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
+  document.removeEventListener('pointerdown', onDocPointer, true)
   document.body.style.overflow = prevOverflow
 })
 
@@ -193,8 +209,9 @@ const sheetStyle = computed(() => {
                 <button class="btn btn-sm" type="button" @click="player.retry()">Retry</button>
               </div>
 
+              <div class="transport-wrap">
               <div class="transport">
-                <button class="pill" :class="{ on: panel === 'speed' || player.rate !== 1 }" type="button" title="Playback speed" @click="togglePanel('speed', $event)">
+                <button class="pill" :class="{ on: panel === 'speed' || player.rate !== 1 }" type="button" title="Playback speed" :aria-expanded="panel === 'speed'" @click="togglePanel('speed', $event)">
                   <Gauge :size="16" /><span>{{ formatRate(player.rate) }}</span>
                 </button>
                 <button class="icon-btn big-skip" type="button" :aria-label="`Back ${back} seconds`" @click="player.skipBack()">
@@ -210,13 +227,13 @@ const sheetStyle = computed(() => {
                 <button class="icon-btn big-skip" type="button" :aria-label="`Forward ${fwd} seconds`" @click="player.skipForward()">
                   <RotateCw :size="34" :stroke-width="1.6" /><span class="skip-n">{{ fwd }}</span>
                 </button>
-                <button class="pill" :class="{ on: panel === 'sleep' || !!player.sleep }" type="button" title="Sleep timer" @click="togglePanel('sleep', $event)">
+                <button class="pill" :class="{ on: panel === 'sleep' || !!player.sleep }" type="button" title="Sleep timer" :aria-expanded="panel === 'sleep'" @click="togglePanel('sleep', $event)">
                   <Moon :size="16" /><span class="tnum">{{ sleepLabel }}</span>
                 </button>
               </div>
 
               <Transition name="panel">
-                <div v-if="panel === 'speed'" class="panel no-swipe" role="group" aria-label="Playback speed">
+                <div v-if="panel === 'speed'" class="panel panel-speed no-swipe" role="group" aria-label="Playback speed">
                   <div class="panel-head">
                     <span class="eyebrow">Playback speed</span>
                     <div class="stepper">
@@ -236,7 +253,7 @@ const sheetStyle = computed(() => {
                     >{{ formatRate(r) }}</button>
                   </div>
                 </div>
-                <div v-else-if="panel === 'sleep'" class="panel no-swipe" role="group" aria-label="Sleep timer">
+                <div v-else-if="panel === 'sleep'" class="panel panel-sleep no-swipe" role="group" aria-label="Sleep timer">
                   <div class="panel-head">
                     <span class="eyebrow">Sleep timer</span>
                     <span v-if="player.sleep" class="muted tnum">{{ player.sleep.kind === 'episode' ? 'At end of episode' : `${formatClock(player.sleepRemaining)} left` }}</span>
@@ -257,6 +274,7 @@ const sheetStyle = computed(() => {
                   </div>
                 </div>
               </Transition>
+              </div>
 
               <div class="sub-actions">
                 <button class="btn btn-ghost btn-sm" type="button" :disabled="!player.queue.length" @click="player.next()">
@@ -293,7 +311,7 @@ const sheetStyle = computed(() => {
 <style scoped>
 .fp-backdrop {
   position: fixed; inset: 0; z-index: 90; background: var(--overlay);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
 .fp {
   --art: var(--accent);
@@ -352,6 +370,7 @@ const sheetStyle = computed(() => {
 .err-box { display: flex; align-items: center; gap: var(--space-2); width: 100%; margin-top: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: color-mix(in oklab, var(--danger) 12%, transparent); color: var(--danger); font-size: var(--fs-sm); }
 .err-box span { flex: 1; }
 
+.transport-wrap { width: 100%; }
 .transport { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: var(--space-2); width: 100%; margin-top: var(--space-4); }
 .transport > :first-child { justify-self: start; }
 .transport > :last-child { justify-self: end; }
@@ -425,6 +444,18 @@ const sheetStyle = computed(() => {
   }
   .side-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--space-6); }
   .tabs { position: static; }
+
+  /* speed / sleep: popovers anchored above their pill instead of an inline panel that pushes content */
+  .transport-wrap { position: relative; }
+  .panel {
+    position: absolute; bottom: calc(100% - var(--space-2)); z-index: 5; width: 340px; margin: 0;
+    background: color-mix(in oklab, var(--surface) 94%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+    box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in oklab, var(--text) 3%, transparent);
+  }
+  .panel-speed { left: 0; transform-origin: 24px 100%; }
+  .panel-sleep { right: 0; transform-origin: calc(100% - 24px) 100%; }
+  .panel-enter-from, .panel-leave-to { opacity: 0; transform: translateY(6px) scale(0.97); }
 }
 
 .fp-enter-active, .fp-leave-active { transition: opacity var(--dur-slow) var(--ease); }

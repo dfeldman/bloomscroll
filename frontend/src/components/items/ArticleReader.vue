@@ -355,7 +355,7 @@ function onTouchEnd(e: TouchEvent) {
 .bar {
   position: sticky; top: var(--app-top-offset, 0px); z-index: 10;
   background: var(--header-bg);
-  backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
   border-bottom: 1px solid var(--border);
 }
 .embedded .bar { top: 0; background: color-mix(in oklab, var(--surface) 82%, transparent); }
@@ -464,7 +464,7 @@ function onTouchEnd(e: TouchEvent) {
 .mbar { display: none; }
 @media (max-width: 767px) {
   /* the shell's mobile top bar provides Back; keep only the progress line */
-  .reader:not(.embedded) .bar { background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; height: 0; }
+  .reader:not(.embedded) .bar { background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; height: 0; }
   .reader:not(.embedded) .bar-inner { display: none; }
   .reader:not(.embedded) .progress { bottom: auto; top: 0; }
   .article { padding: var(--space-5) var(--space-4) calc(var(--space-8) + 56px); }
@@ -474,7 +474,7 @@ function onTouchEnd(e: TouchEvent) {
     height: 56px; margin: 0 var(--space-3);
     border: 1px solid var(--border); border-radius: 999px;
     background: color-mix(in oklab, var(--surface) 86%, transparent);
-    backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
     box-shadow: var(--shadow-lg);
   }
   .mb { display: grid; place-items: center; width: 46px; color: var(--text-2); height: 44px; border: 0; background: none; color: var(--text-2); border-radius: 999px; cursor: pointer; }

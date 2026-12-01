@@ -13,7 +13,7 @@ export interface MenuItem {
   disabled?: boolean
   run: () => void
 }
-const props = defineProps<{ items: MenuItem[]; label?: string }>()
+const props = defineProps<{ items: MenuItem[]; label?: string; title?: string }>()
 
 const entries = computed<MenuEntry[]>(() =>
   props.items.map((it) => ({ label: it.label, icon: it.icon, danger: it.danger, disabled: it.disabled, onSelect: it.run })),
@@ -21,7 +21,7 @@ const entries = computed<MenuEntry[]>(() =>
 </script>
 
 <template>
-  <DropdownMenu :items="entries" align="end" :width="210" :label="label">
+  <DropdownMenu :items="entries" align="end" :width="210" :label="label" :sheet-title="title">
     <template #trigger="{ toggle, attrs }">
       <button type="button" class="icon-btn" :aria-label="label ?? 'More actions'" v-bind="attrs" @click.stop="toggle">
         <slot name="trigger"><Ellipsis :size="18" /></slot>

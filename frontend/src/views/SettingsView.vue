@@ -3,6 +3,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertCircle, BookOpen, Check, Headphones, Loader2, Palette, Server, Sparkles, Users } from 'lucide-vue-next'
+import { swapEnterFast, swapLeave } from '@/composables/safeTransition'
 import AiPanel from '@/components/settings/AiPanel.vue'
 import AppearancePanel from '@/components/settings/AppearancePanel.vue'
 import PodcastPanel from '@/components/settings/PodcastPanel.vue'
@@ -80,7 +81,7 @@ onBeforeUnmount(() => {
           <p class="eyebrow">Preferences</p>
           <h1>Settings</h1>
         </div>
-        <Transition name="save" mode="out-in">
+        <Transition :css="false" @enter="swapEnterFast" @leave="swapLeave">
           <span v-if="saveState === 'saving'" key="saving" class="save-pill saving" role="status"><Loader2 :size="14" class="spin" /> Saving…</span>
           <span v-else-if="saveState === 'saved'" key="saved" class="save-pill saved" role="status"><Check :size="14" :stroke-width="3" /> Saved</span>
           <span v-else-if="saveState === 'error'" key="error" class="save-pill error" role="status"><AlertCircle :size="14" /> Not saved</span>
@@ -205,9 +206,6 @@ onBeforeUnmount(() => {
 .save-pill.error { color: var(--danger); border-color: color-mix(in oklab, var(--danger) 35%, transparent); }
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.save-enter-active, .save-leave-active { transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
-.save-enter-from { opacity: 0; transform: translateY(4px); }
-.save-leave-to { opacity: 0; transform: translateY(-4px); }
 
 .tab-strip {
   display: flex;

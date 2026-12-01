@@ -102,7 +102,8 @@ function onKey(e: KeyboardEvent) {
   transition: transform var(--dur) var(--ease), width var(--dur) var(--ease), opacity var(--dur-fast);
 }
 .indicator.ready { opacity: 1; }
-:root[data-dark='true'] .indicator { background: var(--surface-hover); }
+/* dark themes: lift the thumb clearly off the track (surface-hover alone was nearly invisible) */
+:root[data-dark='true'] .indicator { background: color-mix(in oklab, var(--text) 13%, var(--surface)); box-shadow: var(--shadow-sm), inset 0 0 0 1px color-mix(in oklab, var(--text) 8%, transparent); }
 .seg {
   position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 34px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent;

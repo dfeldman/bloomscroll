@@ -182,7 +182,8 @@ time { white-space: nowrap; font-variant-numeric: tabular-nums; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .foot { display: flex; align-items: center; gap: var(--space-2); margin-top: auto; padding-top: var(--space-1); min-height: 32px; }
-.chips { position: relative; z-index: 2; min-width: 0; overflow: hidden; flex-wrap: nowrap; }
+/* chips that don't fit wrap onto a hidden second line, so no chip is ever cut in half */
+.chips { position: relative; z-index: 2; min-width: 0; overflow: hidden; flex-wrap: wrap; height: 22px; }
 .grow { flex: 1; }
 .mins { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .star {

@@ -106,7 +106,7 @@ const menu = computed<MenuEntry[]>(() => [
             <ChevronDown :size="18" class="chev" />
             <span class="act-label">Notes</span>
           </button>
-          <DropdownMenu :items="menu" label="Episode actions">
+          <DropdownMenu :items="menu" label="Episode actions" :sheet-title="item.title || undefined">
             <template #trigger="{ toggle, attrs }">
               <button class="act" type="button" v-bind="attrs" aria-label="More actions" @click="toggle"><Ellipsis :size="18" /></button>
             </template>

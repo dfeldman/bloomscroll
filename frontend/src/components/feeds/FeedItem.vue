@@ -101,7 +101,7 @@ function onRowClick() {
       <button type="button" class="icon-btn quick" :aria-label="`Edit ${sub.title}`" title="Edit" @click="emit('edit')">
         <Pencil :size="16" />
       </button>
-      <ActionMenu :items="menu" :label="`More actions for ${sub.title}`" />
+      <ActionMenu :items="menu" :label="`More actions for ${sub.title}`" :title="sub.title" />
     </div>
   </article>
 </template>

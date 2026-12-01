@@ -21,7 +21,8 @@
  *   align?: 'start' | 'end'           horizontal alignment to the trigger (default 'end')
  *   placement?: 'bottom' | 'top'      preferred side (default 'bottom'; flips automatically)
  *   width?: number                    min width in px (default 220)
- *   label?: string                    accessible name of the menu (also the sheet title on mobile)
+ *   label?: string                    accessible name of the menu (also the sheet title on mobile, unless sheetTitle is set)
+ *   sheetTitle?: string | null        visible title of the mobile sheet (e.g. just the feed name); null hides it
  *   sheetOnMobile?: boolean           default true
  * Slots:
  *   trigger { open: boolean, toggle(), openMenu(), close(), attrs }  — bind `attrs` on your button (aria-haspopup/expanded/keydown)
@@ -54,6 +55,7 @@ const props = withDefaults(
     placement?: 'bottom' | 'top'
     width?: number
     label?: string
+    sheetTitle?: string | null
     sheetOnMobile?: boolean
   }>(),
   { items: () => [], align: 'end', placement: 'bottom', width: 220, sheetOnMobile: true },
@@ -67,6 +69,7 @@ const anchor = ref<HTMLElement | null>(null)
 const menu = ref<HTMLElement | null>(null)
 const pos = ref<{ top?: number; bottom?: number; left?: number; right?: number; maxHeight: number }>({ maxHeight: 400 })
 const sheet = computed(() => props.sheetOnMobile && isMobile.value)
+const sheetHeading = computed(() => (props.sheetTitle === null ? '' : props.sheetTitle || props.label || ''))
 const menuId = `dd-${Math.random().toString(36).slice(2, 9)}`
 
 const isItem = (e: MenuEntry): e is MenuItem => 'label' in e
@@ -218,7 +221,7 @@ defineExpose({ openMenu, close, toggle })
           @keydown="onMenuKey"
         >
           <div v-if="sheet" class="dd-grab" aria-hidden="true" />
-          <div v-if="sheet && label" class="dd-sheet-title">{{ label }}</div>
+          <div v-if="sheet && sheetHeading" class="dd-sheet-title">{{ sheetHeading }}</div>
           <slot name="header" :close="close" />
           <template v-for="(e, i) in items" :key="i">
             <div v-if="isDivider(e)" class="dd-divider" role="separator" />
@@ -300,7 +303,11 @@ defineExpose({ openMenu, close, toggle })
   background: var(--surface);
 }
 .sheet .dd-grab { display: block; width: 40px; height: 5px; border-radius: 999px; background: var(--border-strong); margin: 4px auto 8px; }
-.sheet .dd-sheet-title { display: block; padding: 2px 12px 8px; font-size: var(--fs-sm); font-weight: 650; color: var(--text-3); }
+.sheet .dd-sheet-title {
+  display: block; padding: 2px 12px 10px; margin: 0 2px 4px; border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm); font-weight: 650; color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .sheet .dd-item { min-height: 50px; font-size: var(--fs-md); padding: 8px 12px; gap: 14px; }
 .sheet .dd-icon { width: 22px; }
 
