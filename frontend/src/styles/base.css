@@ -1,6 +1,40 @@
-/* Base element styles + shared utility classes. OWNED BY FE-SHELL (keep class names stable). */
+/* Base element styles + shared utility classes. OWNED BY FE-SHELL (keep class names stable).
+ *
+ * Utilities (all token-driven, themeable):
+ *   Buttons   .btn  .btn-primary  .btn-ghost  .btn-danger  .btn-sm  .btn-lg  .btn-block  .icon-btn  .icon-btn-sm
+ *   Forms     .input  .select  .field (label+control stack)  .field-label  .field-hint
+ *   Surfaces  .card  .card-hover  .frosted (translucent blurred sticky-header surface)  .hairline (bottom border)
+ *   Chips     .chip  .chip-active
+ *   Text      .muted  .eyebrow  .tabular (tabular numerals)  .truncate  .line-clamp-2  .line-clamp-3  .serif
+ *   Layout    .stack  .row  .spacer (flex:1)  .scroll-y  .sr-only
+ *   Reading   .prose  — article HTML. Uses --font-reading, --fs-reading, --reading-width, --reading-line-height.
+ *   Misc      .kbd (keyboard key)  .divider
+ *
+ * Shell-provided layout variables (set on <html> by App.vue, always defined):
+ *   --app-top-offset     height of the fixed mobile top bar incl. safe area (0 on tablet/desktop).
+ *                        Use for sticky headers:  position: sticky; top: var(--app-top-offset);
+ *   --app-left-offset    width taken by the sidebar/rail on the left (0 on mobile).
+ *   --app-nav-offset     space taken by the mobile bottom tab bar incl. safe area (safe-area only otherwise).
+ *                        The MiniPlayer should sit at  bottom: var(--app-nav-offset); left: var(--app-left-offset).
+ *   --app-bottom-offset  total bottom chrome: nav + mini player (when media loaded). Use for fixed FABs / toasts.
+ */
+:root {
+  --app-top-offset: 0px;
+  --app-left-offset: 0px;
+  --app-nav-offset: var(--safe-bottom);
+  --app-bottom-offset: var(--safe-bottom);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-color: var(--border-strong) transparent;
+  background: var(--bg);
+}
 html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg);
@@ -10,57 +44,277 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   font-feature-settings: 'cv11', 'ss01';
+  overflow-x: hidden;
 }
 #app { min-height: 100%; }
-a { color: var(--link); text-decoration: none; }
+a { color: var(--link); text-decoration: none; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
 a:hover { text-decoration: underline; }
-img { max-width: 100%; }
-button, input, select, textarea { font: inherit; color: inherit; }
+img, svg, video { max-width: 100%; }
+img { height: auto; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, h4 { letter-spacing: -0.012em; text-wrap: balance; }
+p { text-wrap: pretty; }
+hr { border: 0; border-top: 1px solid var(--border); margin: var(--space-5) 0; }
+:focus { outline: none; }
 :focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
-::selection { background: var(--accent-soft); }
+::selection { background: color-mix(in oklab, var(--accent) 26%, transparent); color: inherit; }
+::placeholder { color: var(--text-3); opacity: 1; }
 
+/* Scrollbars — slim, quiet, grow on hover (WebKit/Blink; Firefox uses scrollbar-color above) */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--text) 16%, transparent);
+  border-radius: 999px; border: 3px solid transparent; background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklab, var(--text) 28%, transparent); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* ---------------------------------------------------------------- Buttons */
 .btn {
+  position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: 40px; padding: 0 var(--space-4);
   border: 1px solid var(--border-strong); border-radius: var(--radius-md);
   background: var(--surface); color: var(--text);
-  font-size: var(--fs-sm); font-weight: 550; cursor: pointer; white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  font-size: var(--fs-sm); font-weight: 560; line-height: 1; cursor: pointer; white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  user-select: none; -webkit-user-select: none;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .btn:hover { background: var(--surface-hover); text-decoration: none; }
-.btn:active { transform: scale(0.98); }
-.btn:disabled { opacity: 0.5; cursor: default; }
-.btn-primary { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
-.btn-primary:hover { background: color-mix(in oklab, var(--accent) 88%, black); }
-.btn-ghost { background: transparent; border-color: transparent; }
-.btn-ghost:hover { background: var(--surface-hover); }
+.btn:active { transform: scale(0.97); }
+.btn:disabled, .btn[aria-disabled='true'] { opacity: 0.5; cursor: default; pointer-events: none; }
+.btn svg { flex: none; }
+.btn-primary {
+  background: var(--accent); color: var(--accent-contrast); border-color: transparent;
+  box-shadow: 0 1px 0 color-mix(in oklab, white 25%, transparent) inset, 0 1px 2px color-mix(in oklab, var(--accent) 40%, transparent),
+    0 4px 12px -4px color-mix(in oklab, var(--accent) 50%, transparent);
+}
+.btn-primary:hover { background: color-mix(in oklab, var(--accent) 90%, black); }
+.btn-ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-2); }
+.btn-ghost:hover { background: var(--surface-hover); color: var(--text); }
 .btn-danger { color: var(--danger); }
-.btn-sm { min-height: 32px; padding: 0 var(--space-3); font-size: var(--fs-xs); }
+.btn-danger:hover { background: color-mix(in oklab, var(--danger) 10%, var(--surface)); border-color: color-mix(in oklab, var(--danger) 35%, transparent); }
+.btn-primary.btn-danger { background: var(--danger); color: var(--accent-contrast); }
+.btn-sm { min-height: 32px; padding: 0 var(--space-3); font-size: var(--fs-xs); border-radius: var(--radius-sm); gap: 6px; }
+.btn-lg { min-height: 48px; padding: 0 var(--space-5); font-size: var(--fs-md); border-radius: var(--radius-lg); }
+.btn-block { width: 100%; }
 .icon-btn {
-  display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none;
+  display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0;
   border: none; border-radius: var(--radius-md); background: transparent; color: var(--text-2); cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 .icon-btn:hover { background: var(--surface-hover); color: var(--text); }
+.icon-btn:active { transform: scale(0.92); }
+.icon-btn:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
+.icon-btn-sm { width: 32px; height: 32px; border-radius: var(--radius-sm); }
+
+/* ---------------------------------------------------------------- Forms */
 .input, .select {
   width: 100%; min-height: 40px; padding: 0 var(--space-3);
   border: 1px solid var(--border-strong); border-radius: var(--radius-md);
   background: var(--surface); color: var(--text); font-size: var(--fs-md);
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
-textarea.input { padding: var(--space-2) var(--space-3); min-height: 80px; resize: vertical; }
+.input:hover, .select:hover { border-color: color-mix(in oklab, var(--text) 28%, transparent); }
+textarea.input { padding: var(--space-2) var(--space-3); min-height: 80px; resize: vertical; line-height: 1.5; }
 .input:focus, .select:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.input:disabled, .select:disabled { opacity: 0.6; }
+.select {
+  appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%;
+  background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+}
+@media (max-width: 767px) { .input, .select { font-size: max(16px, var(--fs-md)); } } /* avoid iOS zoom */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field-label { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.field-hint { font-size: var(--fs-xs); color: var(--text-3); }
+
+/* ---------------------------------------------------------------- Surfaces */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.card-hover { transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.card-hover:hover { box-shadow: var(--shadow-md); border-color: var(--border-strong); }
+.frosted {
+  background: var(--header-bg);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
+}
+.hairline { border-bottom: 1px solid var(--border); }
+.divider { height: 1px; background: var(--border); border: 0; margin: var(--space-3) 0; }
+
+/* ---------------------------------------------------------------- Chips */
 .chip {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 var(--space-3);
   border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
-  color: var(--text-2); font-size: var(--fs-xs); font-weight: 550; cursor: pointer; white-space: nowrap;
+  color: var(--text-2); font-size: var(--fs-xs); font-weight: 560; cursor: pointer; white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
-.chip:hover { border-color: var(--border-strong); color: var(--text); }
-.chip-active { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.chip:hover { border-color: var(--border-strong); color: var(--text); text-decoration: none; }
+.chip-active, .chip-active:hover { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+
+/* ---------------------------------------------------------------- Text */
 .muted { color: var(--text-3); }
-.eyebrow { font-size: var(--fs-xs); font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.eyebrow { font-size: var(--fs-xs); font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-3); }
+.tabular { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum', 'cv11', 'ss01'; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.line-clamp-2, .line-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.line-clamp-3 { -webkit-line-clamp: 3; line-clamp: 3; }
+.serif { font-family: var(--font-reading); }
+.kbd {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
+  border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 6px;
+  background: var(--surface); color: var(--text-2);
+  font: 600 11px/1 var(--font-mono);
+}
+
+/* ---------------------------------------------------------------- Layout */
 .scroll-y { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .stack { display: flex; flex-direction: column; gap: var(--space-3); }
 .row { display: flex; align-items: center; gap: var(--space-2); }
+.spacer { flex: 1 1 auto; }
+
+/* ================================================================ .prose — article bodies
+ * Usage:  <div class="prose" v-html="item.content_html" />
+ * Width is capped at --reading-width; center it with margin-inline: auto in your layout if wanted.
+ */
+.prose {
+  max-width: var(--reading-width);
+  font-family: var(--font-reading);
+  font-size: var(--fs-reading);
+  line-height: var(--reading-line-height);
+  color: var(--text);
+  font-optical-sizing: auto;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+  font-feature-settings: 'kern', 'liga', 'onum';
+  hanging-punctuation: first;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  hyphens: auto; -webkit-hyphens: auto;
+}
+.prose > :first-child { margin-top: 0; }
+.prose > :last-child { margin-bottom: 0; }
+.prose p, .prose ul, .prose ol, .prose dl, .prose pre, .prose table, .prose figure, .prose blockquote { margin: 0 0 1.15em; }
+.prose p { text-wrap: pretty; }
+.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 {
+  font-family: var(--font-reading); color: var(--text); font-weight: 650; line-height: 1.22;
+  letter-spacing: -0.015em; margin: 1.9em 0 0.6em; text-wrap: balance; hyphens: manual;
+}
+.prose h1 { font-size: 1.85em; }
+.prose h2 { font-size: 1.5em; }
+.prose h3 { font-size: 1.25em; }
+.prose h4 { font-size: 1.08em; }
+.prose h5, .prose h6 {
+  font-family: var(--font-ui); font-size: 0.78em; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2);
+}
+.prose h1 + *, .prose h2 + *, .prose h3 + *, .prose h4 + * { margin-top: 0; }
+.prose a {
+  color: var(--link);
+  text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--link) 38%, transparent);
+  text-decoration-thickness: 1px; text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--dur-fast) var(--ease);
+}
+.prose a:hover { text-decoration-color: var(--link); }
+.prose strong, .prose b { font-weight: 650; }
+.prose em, .prose i { font-style: italic; }
+.prose mark { background: color-mix(in oklab, var(--warning) 28%, transparent); color: inherit; padding: 0 0.15em; border-radius: 3px; }
+.prose small { font-size: 0.85em; color: var(--text-2); }
+.prose sup, .prose sub { font-size: 0.7em; line-height: 0; }
+.prose abbr[title] { text-decoration: underline dotted; cursor: help; }
+
+.prose ul, .prose ol { padding-left: 1.5em; }
+.prose li { margin: 0.35em 0; padding-left: 0.2em; }
+.prose li > ul, .prose li > ol { margin: 0.35em 0; }
+.prose ul > li::marker { color: var(--text-3); }
+.prose ol > li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; font-family: var(--font-ui); font-size: 0.85em; font-weight: 600; }
+.prose dt { font-weight: 650; margin-top: 0.8em; }
+.prose dd { margin: 0.2em 0 0 1.2em; color: var(--text-2); }
+
+.prose blockquote {
+  position: relative; margin-inline: 0; padding: 0.15em 0 0.15em 1.15em;
+  border-left: 3px solid var(--accent);
+  color: var(--text-2); font-style: italic;
+}
+.prose blockquote p:last-child { margin-bottom: 0; }
+.prose blockquote cite, .prose blockquote footer { display: block; margin-top: 0.6em; font-style: normal; font-family: var(--font-ui); font-size: 0.75em; color: var(--text-3); }
+.prose blockquote.twitter-tweet, .prose blockquote.instagram-media {
+  border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1em 1.2em; font-style: normal; background: var(--surface-2);
+}
+
+.prose img, .prose video, .prose picture, .prose svg {
+  display: block; max-width: 100%; height: auto; border-radius: var(--radius-md);
+}
+.prose p > img, .prose > img, .prose figure img, .prose a > img, .prose picture img, .prose video {
+  width: 100%; margin: 1.6em auto; background: var(--surface-2);
+}
+/* small inline icons/emoji images must not blow up */
+.prose img[width][height]:not([width='100%']) { width: auto; }
+.prose img[src*='emoji'], .prose img.emoji, .prose img.wp-smiley { display: inline; width: 1.1em; height: 1.1em; margin: 0 0.05em; vertical-align: -0.15em; border-radius: 0; background: none; }
+.prose figure { margin: 1.8em 0; }
+.prose figure img, .prose figure video, .prose figure picture { margin: 0 auto; }
+.prose figcaption, .prose .wp-caption-text {
+  margin-top: 0.7em; font-family: var(--font-ui); font-size: var(--fs-sm); line-height: 1.5; color: var(--text-3); text-align: center;
+  text-wrap: balance;
+}
+.prose iframe { display: block; max-width: 100%; border: 0; border-radius: var(--radius-md); margin: 1.6em auto; }
+.prose iframe[src*='youtube'], .prose iframe[src*='vimeo'], .prose iframe[src*='youtube-nocookie'] { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+
+.prose hr {
+  border: 0; height: auto; margin: 2.4em 0; text-align: center; color: var(--text-3); overflow: visible;
+}
+.prose hr::after { content: '\2022\2003\2022\2003\2022'; font-size: 0.8em; letter-spacing: 0.1em; }
+
+.prose code, .prose kbd, .prose samp {
+  font-family: var(--font-mono); font-size: 0.84em; font-feature-settings: normal; hyphens: none;
+}
+.prose :not(pre) > code {
+  padding: 0.14em 0.38em; border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--text) 7%, transparent); color: var(--text);
+  overflow-wrap: anywhere;
+}
+.prose kbd { padding: 0.1em 0.4em; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); }
+.prose pre {
+  position: relative; overflow-x: auto; padding: 1em 1.2em;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md);
+  font-size: 0.82em; line-height: 1.6; tab-size: 2; hyphens: none; white-space: pre;
+  scrollbar-width: thin;
+}
+.prose pre code { padding: 0; background: none; font-size: inherit; color: var(--text); white-space: inherit; }
+
+.prose table {
+  display: block; width: max-content; max-width: 100%; overflow-x: auto;
+  border-collapse: collapse; font-family: var(--font-ui); font-size: 0.8em; line-height: 1.45;
+  font-variant-numeric: tabular-nums; hyphens: none;
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+}
+.prose thead th { background: var(--surface-2); font-weight: 650; color: var(--text); text-align: left; }
+.prose th, .prose td { padding: 0.6em 0.9em; border-bottom: 1px solid var(--border); vertical-align: top; }
+.prose tr:last-child td { border-bottom: 0; }
+.prose tbody tr:nth-child(even) td { background: color-mix(in oklab, var(--surface-2) 60%, transparent); }
+.prose caption { caption-side: bottom; padding-top: 0.6em; color: var(--text-3); font-size: 0.9em; }
+
+.prose details { margin: 0 0 1.15em; padding: 0.7em 1em; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+.prose summary { cursor: pointer; font-weight: 600; font-family: var(--font-ui); font-size: 0.88em; }
+.prose aside, .prose .note, .prose .callout {
+  margin: 1.6em 0; padding: 1em 1.2em; border-radius: var(--radius-md);
+  background: var(--accent-softer); border: 1px solid color-mix(in oklab, var(--accent) 18%, transparent);
+}
+/* Drop cap — opt in with <div class="prose prose-dropcap"> */
+.prose-dropcap > p:first-of-type::first-letter {
+  float: left; font-size: 3.4em; line-height: 0.9; font-weight: 650; padding: 0.06em 0.1em 0 0; color: var(--accent);
+}
+@media (max-width: 767px) {
+  .prose { hyphens: auto; }
+  .prose pre { border-radius: var(--radius-sm); margin-inline: calc(-1 * var(--space-2)); }
+}
+
+/* Motion: transition durations come from --dur* tokens, which tokens.css zeroes for reduced motion.
+ * Decorative keyframe animations should be wrapped in  @media (prefers-reduced-motion: no-preference)
+ * and/or disabled under  :root[data-reduce-motion]. */

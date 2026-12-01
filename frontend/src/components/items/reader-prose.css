@@ -1,0 +1,165 @@
+/* Reader-specific article typography. OWNED BY FE-READ.
+ * Applied together with the global `.prose` class (FE-SHELL, base.css) as `.prose.bs-prose`.
+ * Everything here is scoped under `.bs-prose` so it never leaks into other UI. */
+
+.bs-prose {
+  font-family: var(--font-reading);
+  font-size: var(--fs-reading);
+  line-height: var(--reading-line-height);
+  color: var(--text);
+  max-width: var(--reading-width);
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+}
+.bs-prose > :first-child { margin-top: 0 !important; }
+.bs-prose > :last-child { margin-bottom: 0 !important; }
+
+.bs-prose p,
+.bs-prose ul,
+.bs-prose ol,
+.bs-prose dl,
+.bs-prose blockquote,
+.bs-prose figure,
+.bs-prose pre,
+.bs-prose table { margin: 0 0 1.1em; }
+
+.bs-prose h1,
+.bs-prose h2,
+.bs-prose h3,
+.bs-prose h4,
+.bs-prose h5,
+.bs-prose h6 {
+  font-family: var(--font-reading);
+  color: var(--text);
+  line-height: 1.22;
+  letter-spacing: -0.012em;
+  font-weight: 650;
+  margin: 1.8em 0 0.55em;
+  text-wrap: balance;
+}
+.bs-prose h1 { font-size: 1.6em; }
+.bs-prose h2 { font-size: 1.36em; }
+.bs-prose h3 { font-size: 1.16em; }
+.bs-prose h4,
+.bs-prose h5,
+.bs-prose h6 { font-size: 1em; }
+
+.bs-prose a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--link) 35%, transparent);
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.18em;
+  transition: text-decoration-color var(--dur-fast) var(--ease);
+}
+.bs-prose a:hover { text-decoration-color: var(--link); }
+
+.bs-prose strong,
+.bs-prose b { font-weight: 650; }
+
+.bs-prose ul,
+.bs-prose ol { padding-left: 1.4em; }
+.bs-prose li { margin: 0.3em 0; }
+.bs-prose li::marker { color: var(--text-3); }
+
+.bs-prose blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0.15em 0 0.15em 1.1em;
+  border-left: 3px solid var(--accent);
+  color: var(--text-2);
+  font-style: italic;
+}
+.bs-prose blockquote p:last-child { margin-bottom: 0; }
+
+.bs-prose img,
+.bs-prose video,
+.bs-prose iframe,
+.bs-prose picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.4em auto;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.bs-prose iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.bs-prose p > img:only-child { margin: 0.2em auto; }
+.bs-prose img[width='1'],
+.bs-prose img[height='1'] { display: none; }
+.bs-prose figure { margin: 1.6em 0; }
+.bs-prose figure img { margin: 0 auto; }
+.bs-prose figcaption {
+  margin-top: 0.6em;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-3);
+  text-align: center;
+}
+
+.bs-prose hr {
+  border: 0;
+  height: 1em;
+  margin: 2em 0;
+  text-align: center;
+  overflow: visible;
+}
+.bs-prose hr::before {
+  content: '\2022\2003\2022\2003\2022';
+  color: var(--text-3);
+  font-size: 0.8em;
+  letter-spacing: 0.2em;
+}
+
+.bs-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  padding: 0.12em 0.36em;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.bs-prose pre {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  line-height: 1.55;
+  padding: 1em 1.15em;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  hyphens: none;
+  tab-size: 2;
+}
+.bs-prose pre code { padding: 0; border: 0; background: none; font-size: inherit; }
+
+.bs-prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.bs-prose th,
+.bs-prose td { padding: 0.5em 0.8em; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.bs-prose th { font-weight: 650; color: var(--text-2); border-bottom-color: var(--border-strong); }
+
+.bs-prose sup,
+.bs-prose sub { line-height: 0; }
+.bs-prose abbr[title] { text-decoration: underline dotted; }
+.bs-prose mark { background: var(--accent-soft); color: inherit; padding: 0 0.15em; border-radius: 3px; }
+
+@media (max-width: 640px) {
+  .bs-prose { font-size: calc(var(--fs-reading) * 0.96); }
+  .bs-prose img,
+  .bs-prose video,
+  .bs-prose iframe { border-radius: var(--radius-sm); }
+}

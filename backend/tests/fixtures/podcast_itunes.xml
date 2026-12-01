@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+  xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <title>The Curious Hour</title>
+    <link>https://pod.example.com/</link>
+    <description>A weekly show about curious things.</description>
+    <language>en</language>
+    <itunes:author>Curious Media</itunes:author>
+    <itunes:image href="https://pod.example.com/art/show-3000.jpg"/>
+    <image><url>https://pod.example.com/art/small.jpg</url><title>The Curious Hour</title><link>https://pod.example.com/</link></image>
+    <itunes:category text="Science"><itunes:category text="Natural Sciences"/></itunes:category>
+    <item>
+      <title>Ep 12: Why cats purr</title>
+      <guid isPermaLink="false">curious-ep-12</guid>
+      <pubDate>Sun, 29 Nov 2026 06:00:00 GMT</pubDate>
+      <enclosure url="https://cdn.pod.example.com/ep12.mp3" length="45678901" type="audio/mpeg"/>
+      <itunes:duration>1:02:03</itunes:duration>
+      <itunes:episode>12</itunes:episode>
+      <itunes:season>2</itunes:season>
+      <itunes:image href="https://pod.example.com/art/ep12.jpg"/>
+      <description>We ask the cats.</description>
+      <content:encoded><![CDATA[<p>Show notes with <a href="https://example.com/cats">links</a>.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Ep 11: Clouds</title>
+      <guid isPermaLink="false">curious-ep-11</guid>
+      <pubDate>Sun, 22 Nov 2026 06:00:00 GMT</pubDate>
+      <enclosure url="https://cdn.pod.example.com/ep11.mp3" length="3000000" type="audio/mpeg"/>
+      <itunes:duration>62:03</itunes:duration>
+      <itunes:episode>11</itunes:episode>
+      <description>Fluffy.</description>
+    </item>
+    <item>
+      <title>Ep 10: Seconds only</title>
+      <guid isPermaLink="false">curious-ep-10</guid>
+      <pubDate>Sun, 15 Nov 2026 06:00:00 GMT</pubDate>
+      <enclosure url="https://cdn.pod.example.com/ep10.m4a" length="2000000" type="audio/x-m4a"/>
+      <itunes:duration>3723</itunes:duration>
+      <description>Raw seconds duration.</description>
+    </item>
+  </channel>
+</rss>

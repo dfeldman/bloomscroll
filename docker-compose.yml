@@ -1,0 +1,19 @@
+services:
+  bloomscroll:
+    build: .
+    image: bloomscroll:latest
+    container_name: bloomscroll
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - bloomscroll-data:/data
+    environment:
+      TZ: America/Chicago
+      # Optional AI (OpenRouter or any OpenAI-compatible endpoint). Can also be set in Settings → AI.
+      # BLOOMSCROLL_AI_BASE_URL: https://openrouter.ai/api/v1
+      # BLOOMSCROLL_AI_API_KEY: sk-or-...
+      # BLOOMSCROLL_AI_MODEL: anthropic/claude-haiku-5.5
+
+volumes:
+  bloomscroll-data:

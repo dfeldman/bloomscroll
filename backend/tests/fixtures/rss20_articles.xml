@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:media="http://search.yahoo.com/mrss/"
+  xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Example Tech Daily</title>
+    <link>https://tech.example.com/</link>
+    <description>News about &lt;b&gt;technology&lt;/b&gt; and science.</description>
+    <language>en-us</language>
+    <managingEditor>editor@tech.example.com (Jane Editor)</managingEditor>
+    <atom:link href="https://tech.example.com/feed/" rel="self" type="application/rss+xml"/>
+    <image>
+      <url>https://tech.example.com/logo.png</url>
+      <title>Example Tech Daily</title>
+      <link>https://tech.example.com/</link>
+    </image>
+    <item>
+      <title>Rocket lands on barge, again</title>
+      <link>https://tech.example.com/2026/11/rocket-lands</link>
+      <guid isPermaLink="false">tech-example-1001</guid>
+      <pubDate>Sat, 28 Nov 2026 14:30:00 +0100</pubDate>
+      <dc:creator>Sam Writer</dc:creator>
+      <category>Space</category>
+      <category>Rockets &amp; Launches</category>
+      <description>A short summary of the landing.</description>
+      <content:encoded><![CDATA[
+        <p class="lead" style="color:red">The booster touched down <a href="/2026/11/details">see details</a>.</p>
+        <script>alert('xss')</script>
+        <img src="/images/booster.jpg" alt="Booster" width="1200" height="800">
+        <img src="https://tracker.example.net/pixel.gif" width="1" height="1">
+        <div class="feedflare"><a href="http://feeds.feedburner.com/~ff/x?a=1"><img src="http://feeds.feedburner.com/~ff/x?d=2"></a></div>
+        <p onclick="evil()">More text here about the mission and its many successes.</p>
+      ]]></content:encoded>
+      <media:thumbnail url="https://cdn.example.com/thumbs/rocket.jpg" width="640" height="360"/>
+    </item>
+    <item>
+      <title>Chip makers announce new process node</title>
+      <link>https://tech.example.com/2026/11/chips</link>
+      <guid>https://tech.example.com/2026/11/chips</guid>
+      <pubDate>Fri, 27 Nov 2026 09:00:00 GMT</pubDate>
+      <category>Hardware</category>
+      <description><![CDATA[<p>Smaller transistors, <em>faster</em> chips.</p>]]></description>
+      <media:content url="https://cdn.example.com/media/chip.jpg" medium="image" type="image/jpeg"/>
+    </item>
+    <item>
+      <title>An item without a guid</title>
+      <link>https://tech.example.com/2026/11/no-guid</link>
+      <pubDate>Thu, 26 Nov 2026 08:00:00 GMT</pubDate>
+      <description>Plain text description only.</description>
+      <enclosure url="https://cdn.example.com/media/photo.png" type="image/png" length="12345"/>
+    </item>
+  </channel>
+</rss>

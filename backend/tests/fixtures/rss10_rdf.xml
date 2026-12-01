@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+  xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns="http://purl.org/rss/1.0/"
+  xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel rdf:about="https://science.example.net/rss">
+    <title>Science Notes (RDF)</title>
+    <link>https://science.example.net/</link>
+    <description>An RSS 1.0 feed.</description>
+    <dc:language>en</dc:language>
+    <items>
+      <rdf:Seq>
+        <rdf:li rdf:resource="https://science.example.net/a1"/>
+        <rdf:li rdf:resource="https://science.example.net/a2"/>
+      </rdf:Seq>
+    </items>
+  </channel>
+  <item rdf:about="https://science.example.net/a1">
+    <title>Octopus dreams</title>
+    <link>https://science.example.net/a1</link>
+    <description>Octopuses may dream, researchers say.</description>
+    <dc:date>2026-11-28T10:00:00+00:00</dc:date>
+    <dc:subject>Biology</dc:subject>
+    <dc:creator>Dr. Ink</dc:creator>
+  </item>
+  <item rdf:about="https://science.example.net/a2">
+    <title>Quasar census</title>
+    <link>https://science.example.net/a2</link>
+    <description>Counting the brightest objects.</description>
+    <dc:date>2026-11-27T10:00:00+00:00</dc:date>
+  </item>
+</rdf:RDF>
