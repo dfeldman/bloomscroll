@@ -34,8 +34,12 @@ function snapshot(item: ItemSummary): Snapshot {
   return { ...rest, tags: [...(rest.tags ?? [])] }
 }
 
+// Bind persistence to the user this page was loaded for. switchUser() changes the stored user id
+// and then reloads; the pagehide save must still go to the *previous* user's key, not the new one.
+let boundUid: number | null = null
 function storageKey(): string | null {
-  const uid = getUserId()
+  if (boundUid == null) boundUid = getUserId()
+  const uid = boundUid
   return uid == null ? null : `bloomscroll.player.${uid}`
 }
 
