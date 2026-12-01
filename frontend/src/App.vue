@@ -63,11 +63,15 @@ type BootState = 'loading' | 'ready' | 'error'
 const boot = ref<BootState>('loading')
 const bootError = ref<unknown>(null)
 const retrying = ref(false)
+// Background tabs pause requestAnimationFrame, which would stall the out-in boot transition and
+// leave the splash up. Skip the animation when the page isn't visible.
+const bootAnimate = ref(true)
 
 async function load() {
   try {
     await session.load()
     await library.load()
+    bootAnimate.value = !document.hidden
     boot.value = 'ready'
     bootError.value = null
   } catch (e) {
@@ -204,7 +208,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Transition name="boot" mode="out-in">
+  <Transition name="boot" mode="out-in" :css="bootAnimate">
     <BootSplash v-if="boot === 'loading'" key="splash" />
     <BootError v-else-if="boot === 'error'" key="error" :error="bootError" :retrying="retrying" @retry="retry" />
     <div

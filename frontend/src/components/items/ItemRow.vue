@@ -63,6 +63,9 @@ function onClick(e: MouseEvent, item: ItemSummary) {
   transition: background var(--dur-fast) var(--ease);
 }
 .row:hover { background: var(--surface-hover); }
+/* read items are visibly dimmed (when shown in All) */
+.row:not(.unread) .fav, .row:not(.unread) .mobile-meta, .row:not(.unread) .feed { opacity: 0.6; }
+.row:not(.unread) .title { color: var(--text-3); }
 .row.selected { background: var(--accent-softer); }
 .row.active { background: var(--accent-soft); }
 .row.selected::before, .row.active::before {

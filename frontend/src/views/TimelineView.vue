@@ -5,11 +5,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDebounceFn, useIntersectionObserver, useLocalStorage, useResizeObserver } from '@vueuse/core'
 import {
-  AlertTriangle, ArrowDownWideNarrow, ArrowUpNarrowWide, CheckCheck, CloudOff, ExternalLink, Folder, Hash, Inbox,
+  AlertTriangle, ArrowDownWideNarrow, Calendar, List, ArrowUpNarrowWide, CheckCheck, CloudOff, ExternalLink, Folder, Hash, Inbox,
   LayoutGrid, MoreHorizontal, Newspaper, PartyPopper, RefreshCw, Rows3, Rss, ScrollText, Search, Settings2, Star, Sun,
   X,
 } from 'lucide-vue-next'
-import type { ItemState, ItemSummary, ViewMode } from '@/api/types'
+import type { GroupBy, ItemState, ItemSummary, ViewMode } from '@/api/types'
 import { useItemsStore, queryKey, type TimelineQuery, type TimelineScope } from '@/stores/items'
 import { useLibraryStore } from '@/stores/library'
 import { useSessionStore } from '@/stores/session'
@@ -31,8 +31,9 @@ import MagazineLayout from '@/components/items/MagazineLayout.vue'
 import ContinuousArticle from '@/components/items/ContinuousArticle.vue'
 import ArticleReader from '@/components/items/ArticleReader.vue'
 import DayDivider from '@/components/items/DayDivider.vue'
+import GroupHeader from '@/components/items/GroupHeader.vue'
 import ItemSkeletons from '@/components/items/ItemSkeletons.vue'
-import { fullDate, groupByDay, hostname, relativeLong } from '@/components/items/time'
+import { fullDate, hostname, relativeLong, type TimelineGroup } from '@/components/items/time'
 import { getScrollParent, getScrollTop, openOriginal, prefersReducedMotion, setScrollTop } from '@/components/items/dom'
 
 const route = useRoute()
@@ -177,7 +178,29 @@ useInfiniteScroll(sentinel, () => store.loadMore(), {
 })
 
 // ---------------------------------------------------------------- derived display data
-const groups = computed(() => groupByDay(store.items))
+// ---------------------------------------------------------------- grouping
+const groupSetting = computed<GroupBy>(() => {
+  const g = session.reading.group_by
+  return g === 'feed' || g === 'none' ? g : 'date'
+})
+/** Grouping by feed inside a single feed is pointless → fall back to date. */
+const groupMode = computed<GroupBy>(() => (scope.value === 'feed' && groupSetting.value === 'feed' ? 'date' : groupSetting.value))
+watch(groupMode, (m) => store.setGroupBy(m), { immediate: true })
+const groups = computed(() => store.groups)
+async function setGroupBy(g: GroupBy) {
+  if (g === groupSetting.value) return
+  try {
+    await session.updateSettings({ reading: { group_by: g } })
+  } catch {
+    ui.toast('Couldn’t save grouping preference', 'error')
+  }
+}
+function groupUnread(g: TimelineGroup<ItemSummary>) {
+  return g.items.reduce((n, e) => n + (e.item.read ? 0 : 1), 0)
+}
+function markGroup(g: TimelineGroup<ItemSummary>) {
+  store.markItemsRead(g.items.map((e) => e.item), g.feed ? `${g.feed.title}` : undefined)
+}
 const splitOpen = computed(() => isDesktop.value && store.openId != null && view.value !== 'continuous')
 const openItemPrev = computed(() => (store.openId != null ? store.neighbor(store.openId, -1) : null))
 const openItemNext = computed(() => (store.openId != null ? store.neighbor(store.openId, 1) : null))
@@ -270,9 +293,9 @@ const viewOptions = [
   { value: 'continuous' as ViewMode, label: 'Continuous', icon: ScrollText, title: 'Continuous reading (4)' },
 ]
 const stateOptions = [
-  { value: 'unread' as ItemState, label: 'Unread' },
-  { value: 'all' as ItemState, label: 'All' },
-  { value: 'starred' as ItemState, label: 'Starred' },
+  { value: 'unread' as ItemState, label: 'Unread', title: 'Unread only' },
+  { value: 'all' as ItemState, label: 'All', title: 'All articles — read ones dimmed' },
+  { value: 'starred' as ItemState, label: 'Starred', title: 'Starred only' },
 ]
 
 // ---------------------------------------------------------------- actions
@@ -378,12 +401,12 @@ function trackCurrentArticle() {
   if (idx >= 0 && idx !== store.selectedIndex) store.selectedIndex = idx
 }
 function scrollToArticle(index: number) {
-  const it = store.items[index]
+  const it = store.ordered[index]
   if (!it) return
   store.select(index)
   const el = root.value?.querySelector<HTMLElement>(`.tl-continuous [data-item-id="${it.id}"]`)
   el?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'auto' })
-  if (store.items.length - index <= 3) store.loadMore()
+  if (store.ordered.length - index <= 3) store.loadMore()
 }
 function onContinuousRead(item: ItemSummary) {
   if (session.reading.mark_read_on_scroll) store.markRead(item, true)
@@ -391,7 +414,8 @@ function onContinuousRead(item: ItemSummary) {
 
 // ---------------------------------------------------------------- keyboard
 function move(dir: 1 | -1) {
-  if (!store.items.length) return
+  const list = store.ordered
+  if (!list.length) return
   if (view.value === 'continuous') {
     trackCurrentArticle()
     const cur = Math.max(0, store.selectedIndex)
@@ -402,17 +426,17 @@ function move(dir: 1 | -1) {
     // like Google Reader: j from above an article goes to its top; k from mid-article goes back to its top
     if (dir > 0 && top > line + 2) target = cur
     if (dir < 0 && top < line - 2) target = cur
-    scrollToArticle(Math.max(0, Math.min(store.items.length - 1, target)))
+    scrollToArticle(Math.max(0, Math.min(list.length - 1, target)))
     return
   }
   const base = store.openId != null ? store.indexOf(store.openId) : store.selectedIndex
-  const next = base < 0 ? 0 : Math.max(0, Math.min(store.items.length - 1, base + dir))
+  const next = base < 0 ? 0 : Math.max(0, Math.min(list.length - 1, base + dir))
   store.select(next)
-  const it = store.items[next]
+  const it = list[next]
   if (!it) return
   if (splitOpen.value) store.openId = it.id
   scrollItemIntoView(it.id)
-  if (store.items.length - next <= 5) store.loadMore()
+  if (list.length - next <= 5) store.loadMore()
 }
 const focusItem = computed(() => (store.openId != null ? store.findItem(store.openId) : store.selected))
 
@@ -421,7 +445,7 @@ useKeyboard({
   prev: () => move(-1),
   open: () => {
     if (view.value === 'continuous') return
-    const it = store.selected ?? store.items[0]
+    const it = store.selected ?? store.ordered[0]
     if (it) open(it)
   },
   openOriginal: () => focusItem.value && openOriginal(focusItem.value, true),
@@ -466,6 +490,16 @@ const moreItems = computed<MenuEntry[]>(() => {
     { heading: 'Sort' },
     { label: 'Newest first', icon: ArrowDownWideNarrow, checked: order.value === 'newest', onSelect: () => setOrder('newest') },
     { label: 'Oldest first', icon: ArrowUpNarrowWide, checked: order.value === 'oldest', onSelect: () => setOrder('oldest') },
+    { heading: 'Group by' },
+    { label: 'Date', icon: Calendar, checked: groupSetting.value === 'date', onSelect: () => setGroupBy('date') },
+    {
+      label: 'Feed',
+      icon: Rss,
+      checked: groupSetting.value === 'feed',
+      description: scope.value === 'feed' ? 'Shown by date inside a single feed' : undefined,
+      onSelect: () => setGroupBy('feed'),
+    },
+    { label: 'None', icon: List, checked: groupSetting.value === 'none', onSelect: () => setGroupBy('none') },
     { divider: true },
     { label: 'Refresh', icon: RefreshCw, shortcut: 'R', onSelect: refresh },
     { label: 'Mark all as read', icon: CheckCheck, shortcut: '⇧A', onSelect: askMarkAll },
@@ -626,15 +660,16 @@ const emptyKind = computed(() => {
         <div v-else class="feed-wrap">
           <!-- list -->
           <div v-if="view === 'list'" class="tl-rows">
-            <section v-for="g in groups" :key="g.key" class="tl-day">
-              <DayDivider :label="g.label" sticky />
+            <section v-for="g in groups" :key="g.key" class="tl-day" :class="`g-${g.kind}`">
+              <DayDivider v-if="g.kind === 'date'" :label="g.label" sticky />
+              <GroupHeader v-else-if="g.feed" :feed="g.feed" :unread="groupUnread(g)" :total="g.items.length" sticky @mark-read="markGroup(g)" />
               <ItemRow
                 v-for="{ item, index } in g.items"
                 :key="item.id"
                 :item="item"
                 :selected="index === store.selectedIndex"
                 :active="item.id === store.openId"
-                :show-feed="scope !== 'feed'"
+                :show-feed="scope !== 'feed' && g.kind !== 'feed'"
                 @open="open"
               />
             </section>
@@ -642,8 +677,9 @@ const emptyKind = computed(() => {
 
           <!-- cards -->
           <div v-else-if="view === 'cards'" class="tl-cards">
-            <section v-for="g in groups" :key="g.key" class="tl-day">
-              <DayDivider :label="g.label" sticky />
+            <section v-for="g in groups" :key="g.key" class="tl-day" :class="`g-${g.kind}`">
+              <DayDivider v-if="g.kind === 'date'" :label="g.label" sticky />
+              <GroupHeader v-else-if="g.feed" :feed="g.feed" :unread="groupUnread(g)" :total="g.items.length" sticky @mark-read="markGroup(g)" />
               <div class="grid">
                 <ItemCard
                   v-for="{ item, index } in g.items"
@@ -658,13 +694,20 @@ const emptyKind = computed(() => {
           </div>
 
           <!-- magazine -->
-          <MagazineLayout v-else-if="view === 'magazine'" class="tl-mag" :items="store.items" :selected-id="selectedId" :active-id="store.openId" @open="open" />
+          <div v-else-if="view === 'magazine'" class="tl-mags">
+            <section v-for="g in groups" :key="g.key" class="tl-day" :class="`g-${g.kind}`">
+              <DayDivider v-if="g.kind === 'date'" :label="g.label" sticky />
+              <GroupHeader v-else-if="g.feed" :feed="g.feed" :unread="groupUnread(g)" :total="g.items.length" sticky @mark-read="markGroup(g)" />
+              <MagazineLayout class="tl-mag" :items="g.items.map((e) => e.item)" :selected-id="selectedId" :active-id="store.openId" @open="open" />
+            </section>
+          </div>
 
           <!-- continuous -->
           <div v-else class="tl-continuous">
-            <section v-for="g in groups" :key="g.key" class="tl-day">
+            <section v-for="g in groups" :key="g.key" class="tl-day" :class="`g-${g.kind}`">
               <!-- not sticky here: articles land exactly under the toolbar on j/k -->
-              <DayDivider :label="g.label" />
+              <DayDivider v-if="g.kind === 'date'" :label="g.label" />
+              <GroupHeader v-else-if="g.feed" :feed="g.feed" :unread="groupUnread(g)" :total="g.items.length" @mark-read="markGroup(g)" />
               <ContinuousArticle
                 v-for="{ item, index } in g.items"
                 :key="item.id"
@@ -833,6 +876,12 @@ const emptyKind = computed(() => {
 @container (min-width: 1500px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 .tl-mag { max-width: 1240px; }
+.tl-mags .tl-day + .tl-day { margin-top: var(--space-4); }
+.tl-mags :deep(.day), .tl-mags :deep(.gh) { max-width: 1240px; }
+.tl-cards :deep(.gh) { padding-left: 0; padding-right: 0; }
+.tl-continuous :deep(.gh) { max-width: calc(var(--reading-width) + 2 * var(--space-6)); margin: 0 auto; padding-left: var(--space-5); padding-right: var(--space-5); }
+.tl-rows .g-feed + .g-feed, .tl-cards .g-feed + .g-feed { margin-top: var(--space-3); }
+.g-none { padding-top: var(--space-2); }
 
 .tl-continuous { padding-bottom: var(--space-4); }
 .tl-continuous :deep(.day) { max-width: calc(var(--reading-width) + 2 * var(--space-6)); margin: 0 auto; padding-left: var(--space-5); padding-right: var(--space-5); }

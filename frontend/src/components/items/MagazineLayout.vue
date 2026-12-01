@@ -17,9 +17,8 @@ const sections = computed(() => {
   const out: { lead: ItemSummary; features: ItemSummary[]; rest: ItemSummary[] }[] = []
   for (let i = 0; i < props.items.length; i += 7) {
     const chunk = props.items.slice(i, i + 7)
-    // prefer an item with an image as the lead
-    const leadIdx = Math.max(0, chunk.findIndex((x) => x.image_url))
-    const [lead] = chunk.splice(leadIdx, 1)
+    // keep strict timeline order so j/k follows what's on screen
+    const [lead] = chunk.splice(0, 1)
     out.push({ lead, features: chunk.slice(0, 2), rest: chunk.slice(2) })
   }
   return out
@@ -113,6 +112,9 @@ article { position: relative; min-width: 0; }
 img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 700ms var(--ease); }
 article:hover img { transform: scale(1.03); }
 
+/* read items are visibly dimmed */
+article:not(.unread) { opacity: 0.66; transition: opacity var(--dur) var(--ease); }
+article:not(.unread):hover, article.active, article.selected { opacity: 1; }
 .kicker { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-3); font-weight: 600; min-width: 0; }
 .kicker .feed { color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sep { opacity: 0.6; }

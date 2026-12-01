@@ -95,8 +95,13 @@ function play() {
   position: relative; display: flex; flex-direction: column; min-width: 0;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm); overflow: hidden;
-  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease), opacity var(--dur) var(--ease);
 }
+/* read items are visibly dimmed (when shown in All) */
+.card:not(.unread) { opacity: 0.68; }
+.card:not(.unread) .media img.loaded { filter: saturate(0.55); }
+.card:not(.unread):hover, .card.active, .card.selected { opacity: 1; }
+.card:not(.unread):hover .media img.loaded { filter: none; }
 .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--border-strong); }
 .card.selected { border-color: color-mix(in oklab, var(--accent) 45%, transparent); box-shadow: var(--shadow-md), 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent); }
 .card.active { border-color: var(--accent); box-shadow: var(--shadow-md), 0 0 0 2px var(--accent-soft); }

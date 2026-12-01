@@ -131,7 +131,8 @@ onBeforeUnmount(() => io?.disconnect())
   margin: 0; font-family: var(--font-reading); font-size: clamp(1.55rem, 1.2rem + 1.6cqi, var(--fs-3xl)); line-height: 1.14;
   font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; color: var(--text);
 }
-.ca:not(.unread) .ca-title { color: color-mix(in oklab, var(--text) 82%, var(--bg)); }
+.ca:not(.unread) .ca-title { color: color-mix(in oklab, var(--text) 72%, var(--bg)); }
+.ca:not(.unread) .ca-meta { opacity: 0.75; }
 .ca-title a { color: inherit; text-decoration: none; }
 .ca-title a:hover { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.14em; text-decoration-color: var(--border-strong); }
 .ext { display: inline; vertical-align: 0.05em; margin-left: 0.15em; color: var(--text-3); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }

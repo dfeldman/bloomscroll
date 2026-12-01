@@ -393,7 +393,7 @@ export const useItemsStore = defineStore('items', () => {
       await api.items.markRead({ item_ids: ids, read: true })
       invalidate()
       const n = ids.length
-      ui().toast(`Marked ${n} ${label ? label + ' ' : ''}item${n === 1 ? '' : 's'} as read`, 'success', {
+      ui().toast(`Marked ${n} item${n === 1 ? '' : 's'}${label ? ` from ${label}` : ''} as read`, 'success', {
         label: 'Undo',
         run: async () => {
           revert()

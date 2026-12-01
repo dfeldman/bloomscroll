@@ -26,7 +26,7 @@ watch(
     const i = store.indexOf(v)
     if (i >= 0) store.select(i)
     // near the end of the loaded list → fetch more so "next" keeps working
-    if (i >= 0 && store.items.length - i <= 3) store.loadMore()
+    if (i >= 0 && store.ordered.length - i <= 3) store.loadMore()
   },
   { immediate: true },
 )
