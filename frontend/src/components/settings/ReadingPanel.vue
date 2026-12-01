@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, BookOpen, Check, LayoutGrid, MousePointerClick } from 'lucide-vue-next'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, BookOpen, CalendarDays, Check, LayoutGrid, MousePointerClick, Rows3, Rss } from 'lucide-vue-next'
 import SegmentedControl from '@/components/ui/SegmentedControl.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
-import type { ReadingSettings, ViewMode } from '@/api/types'
+import type { GroupBy, ReadingSettings, ViewMode } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import SettingRow from './SettingRow.vue'
 import SettingsCard from './SettingsCard.vue'
@@ -62,6 +62,19 @@ const views: { value: ViewMode; label: string; desc: string }[] = [
     <SettingsCard :icon="BookOpen" title="Timeline">
       <SettingRow label="Hide read items" description="Only show what you haven’t read yet.">
         <ToggleSwitch :model-value="r.hide_read" aria-label="Hide read items" @update:model-value="patch({ hide_read: $event })" />
+      </SettingRow>
+      <SettingRow label="Group items" description="Section timelines by day, by feed, or show one continuous list.">
+        <SegmentedControl
+          :model-value="r.group_by"
+          size="sm"
+          aria-label="Group items"
+          :options="[
+            { value: 'date', label: 'By date', icon: CalendarDays },
+            { value: 'feed', label: 'By feed', icon: Rss },
+            { value: 'none', label: 'None', icon: Rows3 },
+          ]"
+          @update:model-value="patch({ group_by: $event as GroupBy })"
+        />
       </SettingRow>
       <SettingRow label="Sort order">
         <SegmentedControl
