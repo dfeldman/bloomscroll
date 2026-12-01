@@ -205,15 +205,45 @@ function groupUnread(g: TimelineGroup<ItemSummary>) {
   return Math.max(loaded, library.unreadForSub(g.feed.subscription_id))
 }
 async function markGroup(g: TimelineGroup<ItemSummary>) {
-  const before = new Date().toISOString()
-  store.markItemsRead(g.items.map((e) => e.item), g.feed ? `${g.feed.title}` : undefined)
-  if (groupCoversWholeFeed.value && g.feed) {
-    try {
-      await api.items.markRead({ subscription_id: g.feed.subscription_id, before })
-      await library.refreshCounts()
-    } catch (e) {
-      console.error('mark feed read failed', e)
-    }
+  if (!groupCoversWholeFeed.value || !g.feed) {
+    store.markItemsRead(g.items.map((e) => e.item), g.feed ? `${g.feed.title}` : undefined)
+    return
+  }
+  // Whole feed: one server call, then local copies + server-true counts. (Previously this also ran
+  // markItemsRead's optimistic bump + item_ids POST in parallel; if that POST failed after the
+  // counts refresh, its revert inflated the counts.)
+  const feed = g.feed
+  const loadedUnread = g.items.map((e) => e.item).filter((i) => !i.read)
+  // `before` must also cover loaded items dated in the future (some feeds do that), since we flip them locally.
+  const maxLoaded = Math.max(Date.now(), ...loadedUnread.map((i) => (i.published_at ? Date.parse(i.published_at) || 0 : 0)))
+  const before = new Date(maxLoaded).toISOString()
+  const ids = loadedUnread.map((i) => i.id)
+  const changed = store.applySubscriptionsReadLocally([feed.subscription_id], before)
+  for (const it of loadedUnread) if (!it.read) changed.push(it)
+  for (const it of loadedUnread) it.read = true
+  library.bumpUnread(feed.subscription_id, -library.unreadForSub(feed.subscription_id), library.subById.get(feed.subscription_id)?.kind === 'podcast')
+  try {
+    const { updated } = await api.items.markRead({ subscription_id: feed.subscription_id, before })
+    store.invalidate()
+    await library.refreshCounts().catch(() => {})
+    ui.toast(`Marked ${updated} item${updated === 1 ? '' : 's'} from ${feed.title} as read`, 'success', ids.length
+      ? {
+          label: 'Undo',
+          run: async () => {
+            store.applyReadLocally((i) => ids.includes(i.id), false)
+            try {
+              await api.items.markRead({ item_ids: ids, read: false })
+            } catch (e) {
+              ui.toast(`Undo failed: ${e instanceof Error ? e.message : 'error'}`, 'error')
+            }
+            library.refreshCounts().catch(() => {})
+          },
+        }
+      : undefined)
+  } catch (e) {
+    for (const it of changed) it.read = false
+    library.refreshCounts().catch(() => {})
+    ui.toast(`Couldn’t mark as read: ${e instanceof Error ? e.message : 'error'}`, 'error')
   }
 }
 const splitOpen = computed(() => isDesktop.value && store.openId != null && view.value !== 'continuous')

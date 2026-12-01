@@ -10,11 +10,12 @@
 //   markPlayed(item, played), view(item), progressOf(item), positionOf(item), stop()
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
-import { api, getUserId } from '@/api/client'
+import { api, ApiError, getUserId } from '@/api/client'
 import type { ID, ItemSummary } from '@/api/types'
 import { useSessionStore } from '@/stores/session'
 import { useLibraryStore } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
+import { useItemsStore } from '@/stores/items'
 
 type Snapshot = Omit<ItemSummary, 'content_html'>
 export type SleepMode = { kind: 'time'; endsAt: number; minutes: number } | { kind: 'episode' } | null
@@ -54,6 +55,8 @@ export const usePlayerStore = defineStore('player', () => {
   const session = useSessionStore()
   const library = useLibraryStore()
   const ui = useUiStore()
+  // Lazily resolved: the items store owns the timeline/reader copies whose `read` must agree with ours.
+  const itemsStore = () => useItemsStore()
 
   // ---------------------------------------------------------------- state
   const current = ref<Snapshot | null>(null)
@@ -106,13 +109,17 @@ export const usePlayerStore = defineStore('player', () => {
     audio.load()
   }
 
+  let playEpoch = 0
   async function startPlayback() {
     if (!audio) return
+    const epoch = ++playEpoch
     try {
       loading.value = true
       await audio.play()
     } catch (e) {
       const err = e as DOMException
+      // A newer play()/load superseded this one: its state belongs to the newer episode.
+      if (epoch !== playEpoch) return
       loading.value = false
       playing.value = false
       if (err?.name === 'AbortError') return // superseded by another load
@@ -176,6 +183,13 @@ export const usePlayerStore = defineStore('player', () => {
     } else if (ended.value) {
       seek(0)
       ended.value = false
+    }
+    // Replaying a finished episode: it is no longer completed (mirrors play()).
+    const cur = current.value
+    if (view(cur).playback_completed) {
+      setPatch(cur.id, { playback_completed: false })
+      current.value = { ...cur, playback_completed: false }
+      api.items.update(cur.id, { playback_completed: false }).catch(() => {})
     }
     void startPlayback()
   }
@@ -310,20 +324,40 @@ export const usePlayerStore = defineStore('player', () => {
     return d > 0 ? Math.min(1, positionOf(item) / d) : 0
   }
 
+  /** Current read state: the items store copy (timeline/reader) is authoritative when present, since
+   * marking read there doesn't go through our patches. */
+  function isReadNow(item: ItemSummary | Snapshot): boolean {
+    const known = itemsStore().findItem(item.id)
+    return known ? known.read : !!view(item).read
+  }
+  /** Propagate a read change made here to the timeline/reader copies (no count change). */
+  function syncReadToItems(id: ID, read: boolean) {
+    itemsStore().applyReadLocally((it) => it.id === id, read)
+  }
+  /** Apply a read state that changed elsewhere (e.g. "mark all played") to our local overrides. */
+  function setReadLocally(ids: ID[], read: boolean) {
+    for (const id of ids) {
+      const p = patches.get(id)
+      if (p && 'read' in p) setPatch(id, { read })
+    }
+    if (current.value && ids.includes(current.value.id)) current.value = { ...current.value, read }
+  }
+
   async function markPlayed(item: ItemSummary | Snapshot, played = true) {
-    const before = view(item)
-    const wasUnread = !before.read
+    const wasUnread = !isReadNow(item)
     const patch = played
       ? { playback_completed: true, playback_position: 0, read: true }
       : { playback_completed: false, playback_position: 0, read: false }
     setPatch(item.id, patch)
     if (played && wasUnread) library.bumpUnread(item.subscription_id, -1, true)
     if (!played && !wasUnread) library.bumpUnread(item.subscription_id, 1, true)
+    syncReadToItems(item.id, played)
     if (played) removeFromQueue(item.id)
     try {
       await api.items.update(item.id, patch)
     } catch {
       ui.toast('Could not update episode', 'error')
+      library.refreshCounts().catch(() => {})
     }
   }
 
@@ -358,10 +392,27 @@ export const usePlayerStore = defineStore('player', () => {
         duration.value = data.current.enclosure.duration_seconds ?? 0
         lastSavedPos = pos
         updateMediaMetadata()
+        verifyRestored(data.current.id)
       }
     } catch {
       /* ignore */
     }
+  }
+
+  /** The restored episode may have expired on the server since it was saved: drop it on 404 (unless
+   * the user has already started it — the enclosure URL itself may still play). */
+  function verifyRestored(id: ID) {
+    api.items
+      .get(id)
+      .catch((e) => {
+        if (!(e instanceof ApiError) || e.status !== 404) return
+        if (current.value?.id !== id || loadedSrcFor === id) return
+        current.value = null
+        position.value = 0
+        duration.value = 0
+        saveLocal(true)
+        updateMediaMetadata()
+      })
   }
 
   let persistTimer: ReturnType<typeof setTimeout> | null = null
@@ -393,7 +444,7 @@ export const usePlayerStore = defineStore('player', () => {
     playing.value = false
     position.value = duration.value || position.value
     const autoRead = session.podcast.auto_mark_played
-    const wasUnread = !view(item).read
+    const wasUnread = !isReadNow(item)
     const patch: { playback_completed: boolean; playback_position: number; read?: boolean } = {
       playback_completed: true,
       playback_position: 0,
@@ -402,6 +453,7 @@ export const usePlayerStore = defineStore('player', () => {
     setPatch(item.id, patch)
     current.value = { ...item, ...patch }
     if (autoRead && wasUnread) library.bumpUnread(item.subscription_id, -1, true)
+    if (autoRead) syncReadToItems(item.id, true)
     api.items.update(item.id, patch).catch(() => {})
 
     if (sleep.value?.kind === 'episode') {
@@ -659,6 +711,6 @@ export const usePlayerStore = defineStore('player', () => {
     buffered, loading, error, ended, remaining, progress, sleep, sleepRemaining, patches,
     resume, retry, stop, skipBack, skipForward, setRate,
     isQueued, playNext, removeFromQueue, moveInQueue, clearQueue, next, previous,
-    setSleepTimer, markPlayed, view, positionOf, durationOf, progressOf,
+    setSleepTimer, markPlayed, setReadLocally, view, positionOf, durationOf, progressOf,
   }
 })

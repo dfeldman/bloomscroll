@@ -102,6 +102,7 @@ export const useItemsStore = defineStore('items', () => {
   /** Full item details (with content_html) fetched by the reader. */
   const details = ref<Record<number, Item>>({})
   const detailOrder: ID[] = []
+  const detailInflight = new Map<ID, Promise<Item>>()
 
   let reqToken = 0
 
@@ -195,6 +196,7 @@ export const useItemsStore = defineStore('items', () => {
     try {
       const page = await api.items.list(toApiQuery(q))
       if (token !== reqToken) return
+      syncDetails(page.items)
       items.value = page.items
       nextCursor.value = page.next_cursor
       total.value = page.total ?? null
@@ -215,6 +217,7 @@ export const useItemsStore = defineStore('items', () => {
     try {
       const page = await api.items.list(toApiQuery(q, nextCursor.value))
       if (token !== reqToken) return
+      syncDetails(page.items)
       const seen = new Set(items.value.map((i) => i.id))
       items.value = items.value.concat(page.items.filter((i) => !seen.has(i.id)))
       nextCursor.value = page.next_cursor
@@ -248,6 +251,45 @@ export const useItemsStore = defineStore('items', () => {
     for (const c of cache.value) if (c.key !== key.value) for (const it of c.items) if (it.id === id) fn(it)
   }
 
+  /** A freshly fetched list page is newer than any cached detail: copy its per-user state over, so a
+   * stale detail (e.g. still unread after a server-side mark-all) can't trigger a second decrement. */
+  function syncDetails(fresh: ItemSummary[]) {
+    for (const it of fresh) {
+      const d = details.value[it.id]
+      if (!d) continue
+      d.read = it.read
+      d.starred = it.starred
+      d.playback_position = it.playback_position
+      d.playback_completed = it.playback_completed
+    }
+  }
+
+  /**
+   * Set `read` on every local copy (current list, details, cached timelines) matching `pred`, without
+   * touching counts. Use after a bulk server-side mark (whole feed / collection / everything) so
+   * unloaded or cached copies don't keep claiming to be unread. Callers refresh counts themselves.
+   */
+  function applyReadLocally(pred: (it: ItemSummary) => boolean, read = true): ItemSummary[] {
+    const changed: ItemSummary[] = []
+    const fix = (it: ItemSummary) => {
+      if (it.read !== read && pred(it)) {
+        it.read = read
+        changed.push(it)
+      }
+    }
+    items.value.forEach(fix)
+    Object.values(details.value).forEach(fix)
+    for (const c of cache.value) c.items.forEach(fix)
+    return changed
+  }
+  function applySubscriptionsReadLocally(subIds: ID[] | null, before?: string): ItemSummary[] {
+    const set = subIds ? new Set(subIds) : null
+    const t = before ? Date.parse(before) : null
+    return applyReadLocally(
+      (it) => (!set || set.has(it.subscription_id)) && (t == null || !it.published_at || Date.parse(it.published_at) <= t),
+    )
+  }
+
   function findItem(id: ID): ItemSummary | null {
     return details.value[id] ?? items.value.find((i) => i.id === id) ?? null
   }
@@ -274,7 +316,17 @@ export const useItemsStore = defineStore('items', () => {
   async function fetchDetail(id: ID, opts: { force?: boolean } = {}): Promise<Item> {
     const have = details.value[id]
     if (have && !opts.force) return have
-    const item = await api.items.get(id)
+    // prefetch + open of the same item overlap constantly (j/k): share one request
+    let req = !opts.force ? detailInflight.get(id) : undefined
+    if (!req) {
+      req = api.items.get(id)
+      detailInflight.set(id, req)
+      req.then(
+        () => detailInflight.get(id) === req && detailInflight.delete(id),
+        () => detailInflight.get(id) === req && detailInflight.delete(id),
+      )
+    }
+    const item = { ...(await req) }
     // preserve optimistic local state if the user toggled something while loading
     const local = items.value.find((i) => i.id === id)
     if (local) {
@@ -298,6 +350,8 @@ export const useItemsStore = defineStore('items', () => {
     item.read = read
     library().bumpUnread(item.subscription_id, read ? -1 : 1, item.kind === 'podcast')
     api.items.update(item.id, { read }).catch((e) => {
+      // Only roll back if nothing changed it since (a later toggle owns the state and the counts).
+      if ((findItem(item.id) ?? item).read !== read) return
       eachCopy(item.id, (it) => (it.read = !read))
       item.read = !read
       library().bumpUnread(item.subscription_id, read ? 1 : -1, item.kind === 'podcast')
@@ -316,6 +370,7 @@ export const useItemsStore = defineStore('items', () => {
     item.starred = starred
     lib.counts.starred = Math.max(0, lib.counts.starred + (starred ? 1 : -1))
     api.items.update(item.id, { starred }).catch((e) => {
+      if ((findItem(item.id) ?? item).starred !== starred) return
       eachCopy(item.id, (it) => (it.starred = !starred))
       item.starred = !starred
       lib.counts.starred = Math.max(0, lib.counts.starred + (starred ? -1 : 1))
@@ -350,6 +405,11 @@ export const useItemsStore = defineStore('items', () => {
     for (const it of previouslyUnread) eachCopy(it.id, (x) => (x.read = true))
     try {
       const res = await api.items.markRead(body)
+      // A scope-wide mark also covered items that aren't in this list (details, other cached timelines).
+      if (q.scope === 'all') applySubscriptionsReadLocally(null, body.before)
+      else if (q.scope === 'feed' && q.id != null) applySubscriptionsReadLocally([q.id], body.before)
+      else if (q.scope === 'collection' && q.id != null)
+        applySubscriptionsReadLocally(library().collectionById.get(q.id)?.subscription_ids ?? [], body.before)
       invalidate()
       await library().refreshCounts().catch(() => {})
       const n = res.updated
@@ -471,6 +531,6 @@ export const useItemsStore = defineStore('items', () => {
     query, key, items, nextCursor, total, loading, loadingMore, error, loaded, selectedIndex, openId, scrollTop,
     restoredFromCache, details, groupBy, groups, ordered, hasMore, selected, unreadLoaded, searchIsEmpty,
     setQuery, loadMore, reload, invalidate, saveScroll, snapshot, findItem, fetchDetail, prefetchDetail,
-    markRead, toggleRead, toggleStar, markAllRead, markItemsRead, summarize, select, indexOf, neighbor, setGroupBy,
+    markRead, toggleRead, toggleStar, markAllRead, markItemsRead, summarize, applyReadLocally, applySubscriptionsReadLocally, select, indexOf, neighbor, setGroupBy,
   }
 })

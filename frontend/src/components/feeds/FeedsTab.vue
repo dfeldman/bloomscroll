@@ -8,6 +8,7 @@ import {
 import { api } from '@/api/client'
 import type { ID, Subscription } from '@/api/types'
 import { useLibraryStore } from '@/stores/library'
+import { useItemsStore } from '@/stores/items'
 import { useUiStore } from '@/stores/ui'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -20,6 +21,7 @@ import { collectionIcon, guessIcon, randomSwatch } from './icons'
 import { errorMessage, plural } from './util'
 
 const library = useLibraryStore()
+const itemsStore = useItemsStore()
 const ui = useUiStore()
 
 const VIEW_KEY = 'bloomscroll.manage.feedsLayout'
@@ -161,6 +163,9 @@ async function markRead(s: Subscription) {
   library.bumpUnread(s.id, -before, s.kind === 'podcast')
   try {
     const { updated } = await api.items.markRead({ subscription_id: s.id })
+    // keep timeline copies (current list, cached timelines, reader details) in step
+    itemsStore.applySubscriptionsReadLocally([s.id])
+    itemsStore.invalidate()
     ui.toast(`Marked ${plural(updated, 'item')} as read in ${s.title}`, 'success')
   } catch (e) {
     ui.toast(errorMessage(e, 'Could not mark as read'), 'error')

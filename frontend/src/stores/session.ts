@@ -43,13 +43,41 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   /** Optimistically merge locally, then persist. */
+  // Overlapping saves (e.g. rate debounce + a slider) can resolve out of order, and a response only
+  // reflects the server state after *its* patch. Overlay patches still in flight on top of any response, so a response can't erase a newer local
+  // change regardless of the order the server processes/answers them in.
+  let settingsSeq = 0
+  const pendingPatches: { seq: number; patch: DeepPartial<UserSettings> }[] = []
   async function updateSettings(patch: DeepPartial<UserSettings>) {
+    const seq = ++settingsSeq
+    const entry = { seq, patch }
+    pendingPatches.push(entry)
+    const done = () => {
+      const i = pendingPatches.indexOf(entry)
+      if (i >= 0) pendingPatches.splice(i, 1)
+    }
     settings.value = deepMerge(settings.value, patch)
     try {
       const s = await api.users.updateSettings(patch)
-      settings.value = deepMerge(structuredClone(DEFAULT_USER_SETTINGS), s)
+      done()
+      let next = deepMerge(structuredClone(DEFAULT_USER_SETTINGS), s)
+      for (const p of pendingPatches) next = deepMerge(next, p.patch)
+      settings.value = next
     } catch (e) {
+      done()
       console.error('Failed to save settings', e)
+      // Don't leave the failed optimistic change in place: re-sync with what the server has.
+      if (seq === settingsSeq) {
+        api.users
+          .getSettings()
+          .then((s) => {
+            if (seq !== settingsSeq) return
+            let next = deepMerge(structuredClone(DEFAULT_USER_SETTINGS), s)
+            for (const p of pendingPatches) next = deepMerge(next, p.patch)
+            settings.value = next
+          })
+          .catch(() => {})
+      }
       throw e
     }
   }

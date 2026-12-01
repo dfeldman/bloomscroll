@@ -40,6 +40,10 @@ export const useLibraryStore = defineStore('library', () => {
   // into at most one in-flight request plus one trailing request.
   let countsInFlight: Promise<void> | null = null
   let countsQueued = false
+  // A counts response requested before a local bump is older than that bump: applying it would undo
+  // the optimistic change (until the next poll). Discard it and re-fetch once instead.
+  let lastBumpAt = 0
+  let staleRetry = false
   async function refreshCounts(): Promise<void> {
     if (countsInFlight) {
       countsQueued = true
@@ -47,7 +51,15 @@ export const useLibraryStore = defineStore('library', () => {
     }
     countsInFlight = (async () => {
       try {
-        counts.value = await api.items.counts()
+        const startedAt = Date.now()
+        const n = await api.items.counts()
+        if (lastBumpAt >= startedAt && !staleRetry) {
+          staleRetry = true
+          countsQueued = true
+        } else {
+          staleRetry = false
+          counts.value = n
+        }
       } finally {
         countsInFlight = null
       }
@@ -126,6 +138,7 @@ export const useLibraryStore = defineStore('library', () => {
 
   /** Locally adjust unread counts after marking items read/unread (delta = -1 for read). */
   function bumpUnread(subscriptionId: ID, delta: number, isPodcast = false) {
+    lastBumpAt = Date.now()
     const k = String(subscriptionId)
     counts.value.subscriptions[k] = Math.max(0, (counts.value.subscriptions[k] ?? 0) + delta)
     counts.value.unread = Math.max(0, counts.value.unread + delta)

@@ -16,12 +16,14 @@ import EpisodeRow from '@/components/player/EpisodeRow.vue'
 import { cleanAuthor } from '@/components/player/format'
 import { useEpisodePages } from '@/components/player/useEpisodePages'
 import { useLibraryStore } from '@/stores/library'
+import { useItemsStore } from '@/stores/items'
 import { usePlayerStore } from '@/stores/player'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
 const route = useRoute()
 const library = useLibraryStore()
+const itemsStore = useItemsStore()
 const player = usePlayerStore()
 const session = useSessionStore()
 const ui = useUiStore()
@@ -91,7 +93,11 @@ async function refresh() {
 async function markAllPlayed() {
   if (!sub.value) return
   try {
-    await api.items.markRead({ subscription_id: sub.value.id, read: true })
+    const sid = sub.value.id
+    await api.items.markRead({ subscription_id: sid, read: true })
+    itemsStore.applySubscriptionsReadLocally([sid])
+    itemsStore.invalidate()
+    player.setReadLocally(eps.items.value.map((i) => i.id), true)
     await library.refreshCounts()
     await eps.load()
     ui.toast('Marked all episodes as played', 'success')
