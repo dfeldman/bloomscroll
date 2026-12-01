@@ -157,10 +157,13 @@ watch(isDesktop, (d) => d && (ui.sidebarOpen = false))
 // ---------------------------------------------------------------- layout variables on :root
 // (on :root so teleported/fixed elements like the mini player and toasts can use them)
 const RAIL = 72
+// While reading an article on a phone, drop the tab bar: the reader has its own action bar and the
+// mini player, and three stacked floating layers crowd the text.
+const showTabBar = computed(() => isMobile.value && route.name !== 'item')
 watchEffect(() => {
   const r = document.documentElement.style
   const left = showFullSidebar.value ? 'var(--sidebar-width)' : showRail.value ? `${RAIL}px` : '0px'
-  const nav = isMobile.value ? 'calc(var(--mobile-nav-height) + var(--safe-bottom))' : 'var(--safe-bottom)'
+  const nav = showTabBar.value ? 'calc(var(--mobile-nav-height) + var(--safe-bottom))' : 'var(--safe-bottom)'
   r.setProperty('--app-left-offset', left)
   r.setProperty('--player-left', left)
   r.setProperty('--app-top-offset', isMobile.value ? 'calc(var(--header-height) + var(--safe-top))' : '0px')
@@ -276,7 +279,7 @@ onBeforeUnmount(() => {
         </RouterView>
       </main>
 
-      <MobileTabBar v-if="isMobile" />
+      <MobileTabBar v-if="showTabBar" />
 
       <MobileDrawer :open="drawerOpen" @close="ui.sidebarOpen = false">
         <AppSidebar in-drawer @close="ui.sidebarOpen = false" />
