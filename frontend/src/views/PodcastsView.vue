@@ -13,14 +13,17 @@ import SegmentedControl from '@/components/ui/SegmentedControl.vue'
 import UnreadBadge from '@/components/ui/UnreadBadge.vue'
 import ContinueCard from '@/components/player/ContinueCard.vue'
 import EpisodeRow from '@/components/player/EpisodeRow.vue'
+import { cleanAuthor } from '@/components/player/format'
 import { useEpisodePages } from '@/components/player/useEpisodePages'
 import { useLibraryStore } from '@/stores/library'
 import { usePlayerStore } from '@/stores/player'
 import { useUiStore } from '@/stores/ui'
+import { useBreakpoints } from '@/composables/useBreakpoints'
 
 const library = useLibraryStore()
 const player = usePlayerStore()
 const ui = useUiStore()
+const { isMobile } = useBreakpoints()
 
 const libError = ref<string | null>(null)
 onMounted(async () => {
@@ -98,12 +101,14 @@ function playAllUnplayed() {
           <template v-if="unplayedCount"> · <strong>{{ unplayedCount }}</strong> unplayed</template>
         </p>
       </div>
-      <div class="head-actions">
+      <Teleport defer to="#topbar-actions" :disabled="!isMobile">
+      <div class="head-actions" :class="{ 'in-bar': isMobile }">
         <button v-if="!noPodcasts" class="icon-btn" type="button" aria-label="Refresh" title="Refresh" :disabled="refreshing" @click="refresh">
           <RefreshCw :size="18" :class="{ spin: refreshing }" />
         </button>
         <button class="btn btn-primary" type="button" @click="ui.openAddFeed()"><Plus :size="16" /> <span>Add podcast</span></button>
       </div>
+      </Teleport>
     </header>
 
     <div v-if="libError" class="error-card" role="alert">
@@ -160,7 +165,7 @@ function playAllUnplayed() {
               <span class="show-badge"><UnreadBadge :count="library.unreadForSub(s.id)" variant="solid" /></span>
             </span>
             <span class="show-title">{{ s.title }}</span>
-            <span v-if="s.author" class="show-author">{{ s.author }}</span>
+            <span v-if="s.author" class="show-author">{{ cleanAuthor(s.author) }}</span>
           </RouterLink>
         </div>
       </section>
@@ -239,6 +244,10 @@ function playAllUnplayed() {
 .head-sub { margin: var(--space-2) 0 0; color: var(--text-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .head-sub strong { color: var(--accent); font-weight: 650; }
 .head-actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+/* phones: actions live in the frosted top bar */
+.head-actions.in-bar { gap: 2px; }
+.head-actions.in-bar .btn { width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; justify-content: center; box-shadow: none; }
+.head-actions.in-bar .btn span { display: none; }
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

@@ -63,9 +63,24 @@ type BootState = 'loading' | 'ready' | 'error'
 const boot = ref<BootState>('loading')
 const bootError = ref<unknown>(null)
 const retrying = ref(false)
-// Background tabs pause requestAnimationFrame, which would stall the out-in boot transition and
-// leave the splash up. Skip the animation when the page isn't visible.
+// Background / hidden tabs pause requestAnimationFrame, which stalls CSS-class transitions (Vue waits
+// for frames + transitionend) and left the splash up indefinitely. The boot cross-fade is therefore
+// driven by JS hooks: the Web Animations API for the visual, and a plain timer to complete it.
 const bootAnimate = ref(true)
+const BOOT_FADE = 280
+function bootFade(el: Element, done: () => void, from: number, to: number) {
+  const reduce = document.documentElement.hasAttribute('data-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!bootAnimate.value || reduce || document.hidden) return done()
+  const anim = (el as HTMLElement).animate?.([{ opacity: from }, { opacity: to }], { duration: BOOT_FADE, easing: 'ease', fill: 'forwards' })
+  // Cancel (drop the animation's effect) when the timer fires, so a stalled animation timeline can
+  // never leave the shell stuck at opacity 0.
+  setTimeout(() => {
+    anim?.cancel()
+    done()
+  }, BOOT_FADE + 20)
+}
+const onBootEnter = (el: Element, done: () => void) => bootFade(el, done, 0, 1)
+const onBootLeave = (el: Element, done: () => void) => bootFade(el, done, 1, 0)
 
 async function load() {
   try {
@@ -74,6 +89,9 @@ async function load() {
     bootAnimate.value = !document.hidden
     boot.value = 'ready'
     bootError.value = null
+    setTimeout(() => {
+      try { sessionStorage.removeItem('bs:chunk-reload') } catch { /* ignore */ }
+    }, 5000)
   } catch (e) {
     console.error('BloomScroll failed to boot', e)
     bootError.value = e
@@ -166,6 +184,22 @@ const offAfter = router.afterEach(() => {
   clearTimeout(navTimer)
   navigating.value = false
 })
+// After a redeploy the old index's lazy chunks no longer exist ("Failed to fetch dynamically imported
+// module"). Reload once into the target route instead of leaving the user on a dead click.
+router.onError((err, to) => {
+  clearTimeout(navTimer)
+  navigating.value = false
+  const msg = String((err as Error)?.message ?? err)
+  if (!/dynamically imported module|Importing a module script failed|error loading dynamically imported/i.test(msg)) return
+  const key = 'bs:chunk-reload'
+  try {
+    if (sessionStorage.getItem(key) === to.fullPath) return
+    sessionStorage.setItem(key, to.fullPath)
+  } catch {
+    /* storage unavailable — still try once */
+  }
+  window.location.assign(router.resolve(to.fullPath).href)
+})
 
 // ---------------------------------------------------------------- global keys
 function isTyping(t: EventTarget | null) {
@@ -208,7 +242,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Transition name="boot" mode="out-in" :css="bootAnimate">
+  <Transition mode="out-in" :css="false" @enter="onBootEnter" @leave="onBootLeave">
     <BootSplash v-if="boot === 'loading'" key="splash" />
     <BootError v-else-if="boot === 'error'" key="error" :error="bootError" :retrying="retrying" @retry="retry" />
     <div
@@ -284,8 +318,6 @@ onBeforeUnmount(() => {
 .route-leave-active { display: none; }
 .route-enter-from { opacity: 0; }
 
-.boot-enter-active, .boot-leave-active { transition: opacity var(--dur-slow) var(--ease); }
-.boot-enter-from, .boot-leave-to { opacity: 0; }
 
 .nav-progress {
   position: fixed; top: 0; left: 0; right: 0; z-index: 300; height: 2px; pointer-events: none;

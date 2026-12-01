@@ -467,8 +467,8 @@ const modalTitle = computed(() => (step.value === 'done' ? 'Subscribed' : 'Add a
             <span class="st-body">
               <span class="st-title">{{ s.title }}</span>
               <span class="st-blurb">
-                <Podcast v-if="s.kind === 'podcast'" :size="11" />
-                {{ s.blurb }}
+                <Podcast v-if="s.kind === 'podcast'" class="st-pod" :size="11" />
+                <span class="st-blurb-text">{{ s.blurb }}</span>
               </span>
             </span>
             <span class="st-add">
@@ -585,7 +585,9 @@ const modalTitle = computed(() => (step.value === 'done' ? 'Subscribed' : 'Add a
 .starter:disabled { cursor: default; }
 .st-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .st-title { font-weight: 600; font-size: var(--fs-sm); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-blurb { display: flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-blurb { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
+.st-pod { flex: none; }
+.st-blurb-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-add { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--surface-2); color: var(--text-2); transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .starter:hover:not(.added) .st-add { background: var(--accent); color: var(--accent-contrast); }
 .starter.added .st-add { background: color-mix(in oklab, var(--success) 14%, transparent); color: var(--success); }

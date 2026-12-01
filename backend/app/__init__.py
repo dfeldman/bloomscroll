@@ -51,8 +51,16 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
                     "or use the Vite dev server on :5173."), 200
         target = dist / path
         if path and target.is_file():
-            return send_from_directory(dist, path)
-        return send_from_directory(dist, "index.html")
+            resp = send_from_directory(dist, path)
+            if path.startswith("assets/"):  # content-hashed, safe to cache forever
+                resp.cache_control.max_age = 60 * 60 * 24 * 365
+                resp.cache_control.immutable = True
+            return resp
+        if path.startswith("assets/") or "." in path.rsplit("/", 1)[-1]:
+            abort(404)  # a missing static file must not fall back to index.html (MIME errors after redeploys)
+        resp = send_from_directory(dist, "index.html")
+        resp.cache_control.no_cache = True
+        return resp
 
     _ensure_default_user()
 

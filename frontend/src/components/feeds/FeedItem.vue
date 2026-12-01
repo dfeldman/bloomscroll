@@ -123,7 +123,7 @@ function onRowClick() {
 
 /* ---------- grid ---------- */
 .fi.grid {
-  grid-template-columns: 1fr auto; grid-template-areas: 'art actions' 'main main' 'stats stats';
+  grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto; grid-template-areas: 'art actions' 'main main' 'stats stats';
   gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg);
   background: linear-gradient(180deg, color-mix(in oklab, var(--tint) 14%, var(--surface)) 0%, var(--surface) 46%);
   box-shadow: var(--shadow-sm); align-items: start;
@@ -169,8 +169,19 @@ function onRowClick() {
 .fi:hover .quick:disabled { opacity: 0.35 !important; }
 
 @media (hover: none) {
-  .check { opacity: 1; }
+  /* touch: checkboxes only in explicit selection mode (they'd otherwise sit on top of the artwork) */
+  .fi.selecting .check { opacity: 1; }
+  .fi:not(.selecting) .check { display: none; }
   .quick { display: none; }
+}
+/* phones: compact two-up grid cards */
+@media (max-width: 640px) {
+  .fi.grid { padding: var(--space-3); gap: var(--space-2); }
+  .fi.grid .title { font-size: var(--fs-md); }
+  .fi.grid .art :deep(.feed-art) { width: 52px !important; height: 52px !important; }
+  .fi.grid .meta .dot, .fi.grid .meta .fmt { display: none; }
+  .fi.grid .stats { padding-top: var(--space-2); flex-wrap: wrap; gap: 2px var(--space-2); }
+  .fi.grid .actions { margin: -6px -6px 0 0; }
 }
 @media (max-width: 720px) {
   .fi.list { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'check art main actions' 'check art stats actions'; row-gap: 2px; }

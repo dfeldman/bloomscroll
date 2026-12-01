@@ -9,6 +9,7 @@ import {
   LayoutGrid, MoreHorizontal, Newspaper, PartyPopper, RefreshCw, Rows3, Rss, ScrollText, Search, Settings2, Star, Sun,
   X,
 } from 'lucide-vue-next'
+import { api } from '@/api/client'
 import type { GroupBy, ItemState, ItemSummary, ViewMode } from '@/api/types'
 import { useItemsStore, queryKey, type TimelineQuery, type TimelineScope } from '@/stores/items'
 import { useLibraryStore } from '@/stores/library'
@@ -195,11 +196,25 @@ async function setGroupBy(g: GroupBy) {
     ui.toast('Couldn’t save grouping preference', 'error')
   }
 }
+/** In All/Collection scopes a feed group stands for the whole feed, so show its real unread count
+ * (not just the loaded items) and mark the whole feed read on the server. */
+const groupCoversWholeFeed = computed(() => scope.value === 'all' || scope.value === 'collection')
 function groupUnread(g: TimelineGroup<ItemSummary>) {
-  return g.items.reduce((n, e) => n + (e.item.read ? 0 : 1), 0)
+  const loaded = g.items.reduce((n, e) => n + (e.item.read ? 0 : 1), 0)
+  if (!groupCoversWholeFeed.value || !g.feed) return loaded
+  return Math.max(loaded, library.unreadForSub(g.feed.subscription_id))
 }
-function markGroup(g: TimelineGroup<ItemSummary>) {
+async function markGroup(g: TimelineGroup<ItemSummary>) {
+  const before = new Date().toISOString()
   store.markItemsRead(g.items.map((e) => e.item), g.feed ? `${g.feed.title}` : undefined)
+  if (groupCoversWholeFeed.value && g.feed) {
+    try {
+      await api.items.markRead({ subscription_id: g.feed.subscription_id, before })
+      await library.refreshCounts()
+    } catch (e) {
+      console.error('mark feed read failed', e)
+    }
+  }
 }
 const splitOpen = computed(() => isDesktop.value && store.openId != null && view.value !== 'continuous')
 const openItemPrev = computed(() => (store.openId != null ? store.neighbor(store.openId, -1) : null))
@@ -850,6 +865,12 @@ const emptyKind = computed(() => {
   .bar { padding-left: var(--space-3); gap: 4px; }
   .bar-wide { display: none; }
   .bar-title { display: none; }
+}
+/* very narrow / large text: tighten the two segmented controls so "Starred" isn't clipped */
+@container (max-width: 400px) {
+  .bar { padding-right: var(--space-2); gap: 2px; }
+  .bar-state :deep(.seg) { padding: 0 7px; }
+  .bar-view :deep(.seg) { width: 27px; }
 }
 
 /* ---------------- content ---------------- */

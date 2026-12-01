@@ -13,6 +13,7 @@ import SegmentedControl from '@/components/ui/SegmentedControl.vue'
 import DropdownMenu, { type MenuEntry } from '@/components/ui/DropdownMenu.vue'
 import { usePageTitle } from '@/components/layout/shell'
 import EpisodeRow from '@/components/player/EpisodeRow.vue'
+import { cleanAuthor } from '@/components/player/format'
 import { useEpisodePages } from '@/components/player/useEpisodePages'
 import { useLibraryStore } from '@/stores/library'
 import { usePlayerStore } from '@/stores/player'
@@ -139,7 +140,7 @@ const lastUpdated = computed(() => {
           </div>
           <div class="hero-text">
             <template v-if="sub">
-              <p class="eyebrow">Podcast<template v-if="sub.author"> · {{ sub.author }}</template></p>
+              <p class="eyebrow">Podcast<template v-if="cleanAuthor(sub.author)"> · {{ cleanAuthor(sub.author) }}</template></p>
               <h1>{{ title }}</h1>
               <p class="stats">
                 <span v-if="eps.total.value != null && filter === 'all'">{{ eps.total.value }} episodes</span>
@@ -246,6 +247,8 @@ const lastUpdated = computed(() => {
 .inner { max-width: 1000px; margin: 0 auto; padding-left: var(--space-4); padding-right: var(--space-4); }
 .back { display: inline-flex; align-items: center; gap: 6px; height: 36px; margin-top: var(--space-2); color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; }
 .back:hover { color: var(--text); text-decoration: none; }
+/* phones: the frosted top bar already has a back button */
+@media (max-width: 767px) { .back { display: none; } }
 
 .hero { padding-top: var(--space-2); padding-bottom: var(--space-5); }
 .hero-grid { display: flex; flex-direction: column; align-items: center; gap: var(--space-5); margin-top: var(--space-3); text-align: center; }

@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { CloudOff, Download, Layers, Plus, RotateCcw, Rss, Upload } from 'lucide-vue-next'
 import { useLibraryStore } from '@/stores/library'
 import { useUiStore } from '@/stores/ui'
+import { useBreakpoints } from '@/composables/useBreakpoints'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import FeedsTab from '@/components/feeds/FeedsTab.vue'
 import CollectionsTab from '@/components/feeds/CollectionsTab.vue'
@@ -19,6 +20,7 @@ const route = useRoute()
 const router = useRouter()
 const library = useLibraryStore()
 const ui = useUiStore()
+const { isMobile } = useBreakpoints()
 
 const tab = computed<Tab>(() => {
   const t = String(route.query.tab ?? 'feeds') as Tab
@@ -91,7 +93,10 @@ function onTabKey(e: KeyboardEvent) {
           <span v-else class="sk sk-stats" />
         </p>
       </div>
-      <button class="btn btn-primary add-btn" @click="ui.openAddFeed()"><Plus :size="17" /> Add feed</button>
+      <button v-if="!isMobile" class="btn btn-primary add-btn" @click="ui.openAddFeed()"><Plus :size="17" /> Add feed</button>
+      <Teleport defer to="#topbar-actions" :disabled="!isMobile">
+        <button v-if="isMobile" class="btn btn-primary bar-add" aria-label="Add feed" title="Add feed" @click="ui.openAddFeed()"><Plus :size="18" /></button>
+      </Teleport>
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Manage sections" @keydown="onTabKey">
@@ -154,6 +159,7 @@ function onTabKey(e: KeyboardEvent) {
 .mhead-copy { min-width: 0; }
 .mhead h1 { margin: 2px 0 4px; font-family: var(--font-reading); font-size: var(--fs-3xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
 .stats { margin: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; min-height: 1.5em; }
+.bar-add { width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; justify-content: center; }
 .add-btn { min-height: 44px; padding: 0 var(--space-5); border-radius: 999px; box-shadow: 0 6px 18px color-mix(in oklab, var(--accent) 30%, transparent); }
 
 .tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }

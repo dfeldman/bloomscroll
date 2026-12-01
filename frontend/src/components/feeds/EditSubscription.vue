@@ -228,7 +228,7 @@ const languageName = computed(() => {
             {{ sub.kind === 'podcast' ? 'Podcast' : 'Article feed' }}
             <template v-if="formatLabel(sub.format)"> · {{ formatLabel(sub.format) }}</template>
           </span>
-          <h3 class="hero-title">{{ sub.title }}</h3>
+          <h3 class="hero-title">{{ title.trim() || sub.feed_title || sub.title }}</h3>
           <p v-if="sub.description" class="hero-desc">{{ sub.description }}</p>
           <div class="art-actions">
             <button class="btn btn-sm" type="button" :disabled="uploading" @click="fileInput?.click()">

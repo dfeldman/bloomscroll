@@ -46,7 +46,7 @@ const showImg = computed(() => !!props.src && !failed.value)
 <template>
   <span
     class="feed-art"
-    :class="[`r-${rounded}`, { 'has-img': showImg, loaded }]"
+    :class="[`r-${rounded}`, { 'has-img': showImg, loaded, small: size <= 26 }]"
     :style="{ width: size + 'px', height: size + 'px', '--art-bg': bg, fontSize: Math.max(9, size * 0.4) + 'px' }"
   >
     <img v-if="showImg" :src="src!" alt="" loading="lazy" decoding="async" @load="loaded = true" @error="failed = true" />
@@ -68,6 +68,9 @@ const showImg = computed(() => !!props.src && !failed.value)
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 9%, transparent);
 }
 .feed-art.has-img { background: var(--surface-2); }
+/* Favicons are often dark glyphs on transparency (GitHub, Medium…) and vanish on dark themes:
+   give small artwork a soft light backing there. Opaque artwork is unaffected. */
+:root[data-dark='true'] .feed-art.small.has-img.loaded { background: color-mix(in oklab, var(--text) 82%, var(--surface)); }
 .feed-art img {
   width: 100%; height: 100%; object-fit: cover; display: block;
   opacity: 0; transition: opacity var(--dur) var(--ease);

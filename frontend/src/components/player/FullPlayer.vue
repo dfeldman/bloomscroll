@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Full-screen / large-panel player. Prop-less; mounted globally by App.vue; shown when ui.playerExpanded.
 // OWNED BY FE-POD.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { AlertCircle, Check, ChevronDown, Gauge, ListMusic, Minus, Moon, Plus, RotateCcw, RotateCw, ScrollText, SkipForward, X } from 'lucide-vue-next'
 import FeedArt from '@/components/ui/FeedArt.vue'
@@ -42,8 +42,11 @@ const swiping = ref(false)
 function close() {
   ui.playerExpanded = false
 }
-function togglePanel(p: 'speed' | 'sleep') {
+function togglePanel(p: 'speed' | 'sleep', e?: MouseEvent) {
   panel.value = panel.value === p ? null : p
+  // On short viewports the inline panel opens below the fold — bring it into view.
+  const host = (e?.currentTarget as HTMLElement | undefined)?.closest('.fp-main, .fp-body')
+  if (panel.value) nextTick(() => host?.querySelector('.panel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
 }
 function setSleep(m: number | 'episode' | null) {
   player.setSleepTimer(m)
@@ -191,7 +194,7 @@ const sheetStyle = computed(() => {
               </div>
 
               <div class="transport">
-                <button class="pill" :class="{ on: panel === 'speed' || player.rate !== 1 }" type="button" title="Playback speed" @click="togglePanel('speed')">
+                <button class="pill" :class="{ on: panel === 'speed' || player.rate !== 1 }" type="button" title="Playback speed" @click="togglePanel('speed', $event)">
                   <Gauge :size="16" /><span>{{ formatRate(player.rate) }}</span>
                 </button>
                 <button class="icon-btn big-skip" type="button" :aria-label="`Back ${back} seconds`" @click="player.skipBack()">
@@ -207,7 +210,7 @@ const sheetStyle = computed(() => {
                 <button class="icon-btn big-skip" type="button" :aria-label="`Forward ${fwd} seconds`" @click="player.skipForward()">
                   <RotateCw :size="34" :stroke-width="1.6" /><span class="skip-n">{{ fwd }}</span>
                 </button>
-                <button class="pill" :class="{ on: panel === 'sleep' || !!player.sleep }" type="button" title="Sleep timer" @click="togglePanel('sleep')">
+                <button class="pill" :class="{ on: panel === 'sleep' || !!player.sleep }" type="button" title="Sleep timer" @click="togglePanel('sleep', $event)">
                   <Moon :size="16" /><span class="tnum">{{ sleepLabel }}</span>
                 </button>
               </div>

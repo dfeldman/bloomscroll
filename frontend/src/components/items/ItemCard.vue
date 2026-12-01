@@ -18,6 +18,22 @@ const player = usePlayerStore()
 const imgLoaded = ref(false)
 const imgFailed = ref(false)
 const hasImage = computed(() => !!props.item.image_url && !imgFailed.value)
+// The no-image card quotes the excerpt; skip link-dump excerpts (e.g. Hacker News "Article URL: …
+// Comments URL: …") and show the linked site instead.
+const quote = computed(() => {
+  const e = props.item.excerpt?.trim()
+  if (!e) return null
+  if (/^(article url|comments url|points|link)\s*:/i.test(e)) return null
+  const urlChars = (e.match(/https?:\/\/\S+/g) ?? []).join('').length
+  return urlChars > e.length * 0.4 ? null : e
+})
+const linkHost = computed(() => {
+  try {
+    return props.item.url ? new URL(props.item.url).hostname.replace(/^www\./, '') : ''
+  } catch {
+    return ''
+  }
+})
 const isPodcast = computed(() => props.item.kind === 'podcast' && !!props.item.enclosure)
 const isPlaying = computed(() => player.isCurrent(props.item.id) && player.playing)
 const style = computed(() => ({
@@ -56,7 +72,8 @@ function play() {
     </div>
     <div v-else class="typo">
       <FeedArt :src="item.feed_image_url" :title="item.feed_title" :color="item.feed_image_color" :size="52" rounded="lg" />
-      <p v-if="item.excerpt" class="typo-excerpt">{{ item.excerpt }}</p>
+      <p v-if="quote" class="typo-excerpt">{{ quote }}</p>
+      <p v-else-if="linkHost" class="typo-host">{{ linkHost }}</p>
       <button v-if="isPodcast" class="play inline" :aria-label="isPlaying ? 'Pause' : 'Play episode'" @click.stop="play">
         <Pause v-if="isPlaying" :size="18" fill="currentColor" /><Play v-else :size="18" fill="currentColor" />
       </button>
@@ -126,6 +143,10 @@ function play() {
   padding: var(--space-5) var(--space-5) var(--space-2);
   background:
     radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--feed-color, var(--accent)) 16%, transparent), transparent 70%);
+}
+.typo-host {
+  margin: 0; font-family: var(--font-ui); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.01em;
+  color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
 }
 .typo-excerpt {
   margin: 0; font-family: var(--font-reading); font-size: var(--fs-lg); line-height: 1.5; color: var(--text-2);

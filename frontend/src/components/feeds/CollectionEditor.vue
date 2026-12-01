@@ -25,12 +25,15 @@ const members = ref<Set<ID>>(new Set())
 const iconTouched = ref(false)
 const search = ref('')
 const saving = ref(false)
+// id of the collection just created — so the closing dialog doesn't flash a "duplicate name" error against itself
+const savedId = ref<number | null>(null)
 const nameEl = ref<HTMLInputElement | null>(null)
 
 watch(
   () => [props.open, props.collection] as const,
   async ([o, c]) => {
     if (!o) return
+    savedId.value = null
     name.value = c?.name ?? ''
     description.value = c?.description ?? ''
     color.value = c?.color ?? randomSwatch()
@@ -75,7 +78,7 @@ function toggleAllShown() {
 
 const duplicate = computed(() => {
   const n = name.value.trim().toLowerCase()
-  return !!n && library.collections.some((c) => c.id !== props.collection?.id && c.name.toLowerCase() === n)
+  return !!n && library.collections.some((c) => c.id !== props.collection?.id && c.id !== savedId.value && c.name.toLowerCase() === n)
 })
 const canSave = computed(() => !!name.value.trim() && !duplicate.value && !saving.value)
 
@@ -91,6 +94,7 @@ async function save() {
   }
   try {
     const c = props.collection ? await library.updateCollection(props.collection.id, body) : await library.createCollection(body)
+    savedId.value = c.id
     ui.toast(props.collection ? `Saved ${c.name}` : `Created ${c.name}`, 'success')
     emit('saved', c)
     emit('close')

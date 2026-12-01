@@ -84,7 +84,8 @@ function subActive(s: Subscription) {
 }
 .chev { transition: transform var(--dur) var(--ease); }
 .expanded .chev { transform: rotate(90deg); }
-.disclose:hover { background: color-mix(in oklab, var(--text) 8%, transparent); }
+@media (hover: hover) { .disclose:hover { background: color-mix(in oklab, var(--text) 8%, transparent); } }
+.disclose:active { background: color-mix(in oklab, var(--text) 8%, transparent); }
 .head:hover .disclose, .disclose:focus-visible { opacity: 1; }
 .head:hover .ico, .head:has(.disclose:focus-visible) .ico { opacity: 0; transform: scale(0.7); }
 /* Touch: chevron lives on the right edge, icon stays visible */

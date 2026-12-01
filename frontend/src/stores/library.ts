@@ -36,8 +36,27 @@ export const useLibraryStore = defineStore('library', () => {
     counts.value = n
     loaded.value = true
   }
-  async function refreshCounts() {
-    counts.value = await api.items.counts()
+  // Coalesce bursts of refreshCounts() calls (polling, focus, visibility, per-action refreshes)
+  // into at most one in-flight request plus one trailing request.
+  let countsInFlight: Promise<void> | null = null
+  let countsQueued = false
+  async function refreshCounts(): Promise<void> {
+    if (countsInFlight) {
+      countsQueued = true
+      return countsInFlight
+    }
+    countsInFlight = (async () => {
+      try {
+        counts.value = await api.items.counts()
+      } finally {
+        countsInFlight = null
+      }
+      if (countsQueued) {
+        countsQueued = false
+        await refreshCounts()
+      }
+    })()
+    return countsInFlight
   }
   async function refreshCollections() {
     collections.value = await api.collections.list()

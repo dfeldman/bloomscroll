@@ -66,3 +66,14 @@ export function episodeLabel(item: ItemSummary): string {
   if (e.episode_number) parts.push(`E${e.episode_number}`)
   return parts.join(' · ')
 }
+
+/** "Jack Rhysider (podcast@darknetdiaries.com)" -> "Jack Rhysider"; "npr@npr.org (NPR)" -> "NPR". */
+export function cleanAuthor(author: string | null | undefined): string {
+  if (!author) return ''
+  const email = /[^\s()<>]+@[^\s()<>]+\.[a-z]{2,}/gi
+  const inParens = author.match(/\(([^)]*)\)/)?.[1]?.trim()
+  let out = author.replace(/\([^)]*@[^)]*\)|<[^>]*>/g, '').replace(email, '').replace(/\(\s*\)/g, '')
+  out = out.replace(/\s{2,}/g, ' ').replace(/^[\s,·-]+|[\s,·-]+$/g, '').trim()
+  if (!out && inParens && !inParens.includes('@')) out = inParens
+  return out || author
+}

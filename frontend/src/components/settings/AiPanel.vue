@@ -25,6 +25,7 @@ import { useUiStore } from '@/stores/ui'
 import SettingRow from './SettingRow.vue'
 import SettingsCard from './SettingsCard.vue'
 import { formatNumber } from './save'
+import { refreshAiStatus } from '@/composables/useAiStatus'
 import { loadSystemSettings, patchSystem, patchSystemDebounced, systemError, systemLoading, systemSettings } from './systemSettings'
 
 const ui = useUiStore()
@@ -73,6 +74,7 @@ watch(
 async function loadStatus() {
   try {
     status.value = await api.ai.status()
+    refreshAiStatus() // keep the app-wide flag (reader "Summarize" button) in sync
   } catch {
     status.value = null
   }

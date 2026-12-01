@@ -494,7 +494,7 @@ const sortOptions: { value: Sort; label: string }[] = [
 .fl-leave-active { position: absolute; visibility: hidden; }
 
 .bulk {
-  position: sticky; bottom: calc(var(--space-4) + var(--safe-bottom)); z-index: 30; align-self: center;
+  position: sticky; bottom: calc(var(--app-bottom-offset) + var(--space-3)); z-index: 30; /* clears tab bar + mini player */ align-self: center;
   display: flex; align-items: center; gap: var(--space-3); max-width: 100%;
   padding: 6px 6px 6px var(--space-4); border-radius: 999px;
   background: color-mix(in oklab, var(--text) 92%, transparent); color: var(--bg);
@@ -519,9 +519,6 @@ const sortOptions: { value: Sort; label: string }[] = [
 .pick-n { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .pick-new { display: flex; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
 
-@media (max-width: 1023px) {
-  .bulk { bottom: calc(var(--mobile-nav-height) + var(--space-3) + var(--safe-bottom)); }
-}
 @media (max-width: 640px) {
   .toolbar { gap: var(--space-2); }
   .search { flex-basis: 100%; }
@@ -533,7 +530,7 @@ const sortOptions: { value: Sort; label: string }[] = [
   .bbtn { width: 44px; justify-content: center; padding: 0; }
   .feed-list.as-grid { grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 }
-@media (max-width: 480px) {
+@media (max-width: 340px) {
   .feed-list.as-grid { grid-template-columns: 1fr; }
 }
 </style>

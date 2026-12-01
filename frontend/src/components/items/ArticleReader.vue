@@ -8,6 +8,7 @@ import {
 } from 'lucide-vue-next'
 import type { ID, Item, ItemSummary } from '@/api/types'
 import FeedArt from '@/components/ui/FeedArt.vue'
+import { useAiStatus } from '@/composables/useAiStatus'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { useItemsStore } from '@/stores/items'
 import { useSessionStore } from '@/stores/session'
@@ -142,6 +143,8 @@ function pageDown(dir: 1 | -1 = 1): boolean {
   return true
 }
 defineExpose({ pageDown })
+
+const { aiEnabled } = useAiStatus()
 
 // ---------- actions ----------
 async function summarize() {
@@ -280,11 +283,11 @@ function onTouchEnd(e: TouchEvent) {
         <img :src="item.image_url!" alt="" decoding="async" :class="{ loaded: heroLoaded }" @load="heroLoaded = true" @error="heroFailed = true" />
       </figure>
 
-      <div class="ai-wrap">
+      <div v-if="item.ai_summary || aiEnabled" class="ai-wrap">
         <AiSummary
           :summary="item.ai_summary"
           :model="full?.ai_summary_model"
-          :can-generate="!loading"
+          :can-generate="!loading && aiEnabled"
           :loading="summarizing"
           @generate="summarize"
         />
