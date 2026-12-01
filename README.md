@@ -4,7 +4,7 @@ A beautiful, self-hosted RSS / Atom / podcast reader for your home network.
 
 - **Feeds**: RSS 0.9x/1.0/2.0, Atom 0.3/1.0, iTunes/podcast namespaces, media RSS. Auto-discovery from any website URL.
 - **Collections**: group feeds into collections (many-to-many — a feed can live in several).
-- **Reading**: list, cards, magazine and **continuous** (Google Reader-style) views; split-pane reader on desktop; read/unread, stars, search, tags, keyboard shortcuts.
+- **Reading**: list, cards, magazine and **continuous** (Google Reader-style, marks read as you scroll) views; group by date, by feed, or not at all; Unread-only / All / Starred filters with read items dimmed; split-pane reader on desktop; stars, case- and accent-insensitive search, tags, keyboard shortcuts (press `?`).
 - **Podcasts**: persistent player that keeps playing as you navigate, full-screen player, Up Next queue, speed control, sleep timer, resume position synced to the server, lock-screen controls (Media Session).
 - **Themes**: 10+ built-in themes, auto light/dark, custom theme editor, accent colour, UI and reading fonts, size, width, density, corner radius.
 - **Artwork**: feed and item images cached locally (WebP) with dominant colours that tint the UI; upload custom artwork per feed.
@@ -12,6 +12,7 @@ A beautiful, self-hosted RSS / Atom / podcast reader for your home network.
 - **Expiry**: old items are removed according to a retention policy (starred and in-progress items are kept).
 - **Export**: OPML and CSV of subscriptions; **EPUB ebook of unread items**; a **self-contained static HTML “Today” digest** of any set of feeds/collections to share anywhere.
 - **AI (optional)**: tagging, summaries and collection suggestions through any OpenRouter / OpenAI-compatible endpoint (OpenRouter, OpenAI, Ollama, LM Studio…).
+- **Installable**: add it to your phone's home screen for a full-screen app experience.
 - **Multi-user** without authentication (pick a user from the switcher) — designed for a trusted home network.
 - **Clean JSON API** (`/api/v1`, documented in [docs/API.md](docs/API.md)) so other clients can be built.
 
@@ -63,6 +64,18 @@ Run the backend tests:
 
 ```bash
 cd backend && .venv/bin/python -m pytest -q
+```
+
+## Keyboard shortcuts
+
+`j`/`k` next/previous · `o`/Enter open · `v` open original · `s` star · `m` toggle read · `Shift+A` mark all read · `r` refresh · `1`–`4` switch view · `g` then `a`/`t`/`s`/`p` go to All/Today/Starred/Podcasts · `/` search · `?` help · Space play/pause (podcasts).
+
+## Maintenance
+
+Recompute excerpts for existing items after upgrading:
+
+```bash
+cd backend && .venv/bin/python scripts/rebuild_excerpts.py
 ```
 
 ## Configuration
