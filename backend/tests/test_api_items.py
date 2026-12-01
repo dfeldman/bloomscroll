@@ -352,3 +352,13 @@ def test_patch_item_creates_state(client, lib):
     with session_scope() as s:
         st = s.get(ItemState, (1, iid))
         assert st.playback_position == 3.5 and st.starred is False
+
+
+def test_search_is_case_and_accent_insensitive(client, lib):
+    with session_scope() as s:
+        it = s.get(Item, lib["a"][0])
+        it.title = "Über das Café in São Paulo"
+    for q in ("über", "UBER", "cafe", "CAFÉ", "sao paulo"):
+        r = client.get(f"/api/v1/items?q={q}")
+        assert r.status_code == 200
+        assert lib["a"][0] in ids(r), q

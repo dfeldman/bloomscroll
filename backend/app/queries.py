@@ -15,6 +15,7 @@ from typing import Any, Iterable, Optional
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session, contains_eager, selectinload
 
+from .db import fold_text
 from .models import (
     Feed,
     Item,
@@ -35,7 +36,7 @@ class QueryError(ValueError):
 
 def like_pattern(term: str) -> str:
     """`%term%` for a case-insensitive substring LIKE, with LIKE wildcards escaped (use escape="\\")."""
-    t = term.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    t = fold_text(term.strip()).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{t}%"
 
 
@@ -144,9 +145,9 @@ def apply_item_filters(stmt: Select, f: ItemFilters, *, has_state_join: bool = T
         like = like_pattern(f.q)
         stmt = stmt.where(
             or_(
-                func.lower(func.coalesce(Item.title, "")).like(like, escape="\\"),
-                func.lower(func.coalesce(Item.excerpt, "")).like(like, escape="\\"),
-                func.lower(func.coalesce(Item.author, "")).like(like, escape="\\"),
+                func.bs_fold(func.coalesce(Item.title, "")).like(like, escape="\\"),
+                func.bs_fold(func.coalesce(Item.excerpt, "")).like(like, escape="\\"),
+                func.bs_fold(func.coalesce(Item.author, "")).like(like, escape="\\"),
             )
         )
     if f.since is not None:
@@ -314,5 +315,5 @@ def tag_counts(session: Session, user_id: int, *, limit: int = 100, q: str | Non
         .limit(limit)
     )
     if q:
-        stmt = stmt.where(Tag.name.like(like_pattern(q), escape="\\"))
+        stmt = stmt.where(func.bs_fold(Tag.name).like(like_pattern(q), escape="\\"))
     return [(name, n) for name, n in session.execute(stmt)]

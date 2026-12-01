@@ -14,6 +14,17 @@ from sqlalchemy.orm import Session, scoped_session, sessionmaker
 
 from .models import Base
 
+
+def fold_text(value):
+    """Case- and accent-insensitive search key ("Über Café" -> "uber cafe").
+    Registered in SQLite as bs_fold(); also used to fold search terms."""
+    if value is None:
+        return None
+    import unicodedata
+
+    decomposed = unicodedata.normalize("NFKD", str(value).casefold())
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
 _engine: Engine | None = None
 SessionFactory = sessionmaker(expire_on_commit=False)
 db_session: scoped_session[Session] = scoped_session(SessionFactory)
@@ -35,6 +46,7 @@ def init_engine(database_url: str) -> Engine:
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute("PRAGMA synchronous=NORMAL")
             cur.close()
+            dbapi_conn.create_function("bs_fold", 1, fold_text, deterministic=True)
 
     SessionFactory.configure(bind=_engine)
     Base.metadata.create_all(_engine)
