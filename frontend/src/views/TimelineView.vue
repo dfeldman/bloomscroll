@@ -251,6 +251,48 @@ async function markGroup(g: TimelineGroup<ItemSummary>) {
   }
 }
 const splitOpen = computed(() => isDesktop.value && store.openId != null && view.value !== 'continuous')
+
+// ---- adjustable split: drag the divider (or use ←/→ on it); double-click resets ----
+const SPLIT_DEFAULT = 0.4
+const SPLIT_MIN_LIST = 300 // px
+const SPLIT_MIN_PANE = 420 // px
+const splitFrac = useLocalStorage('bloomscroll.splitListFraction', SPLIT_DEFAULT)
+const resizing = ref(false)
+function clampFrac(f: number): number {
+  const w = root.value?.getBoundingClientRect().width ?? 1200
+  const lo = Math.min(0.5, SPLIT_MIN_LIST / w)
+  const hi = Math.max(lo, 1 - SPLIT_MIN_PANE / w)
+  return Math.min(hi, Math.max(lo, Number.isFinite(f) ? f : SPLIT_DEFAULT))
+}
+const splitStyle = computed(() =>
+  splitOpen.value ? { gridTemplateColumns: `${(clampFrac(splitFrac.value) * 100).toFixed(2)}% minmax(0, 1fr)` } : undefined,
+)
+function startResize(e: PointerEvent) {
+  if (!root.value) return
+  e.preventDefault()
+  const rect = root.value.getBoundingClientRect()
+  resizing.value = true
+  const move = (ev: PointerEvent) => (splitFrac.value = clampFrac((ev.clientX - rect.left) / rect.width))
+  const up = () => {
+    resizing.value = false
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up)
+}
+function resizeKey(e: KeyboardEvent) {
+  const step = e.shiftKey ? 0.1 : 0.02
+  if (e.key === 'ArrowLeft') splitFrac.value = clampFrac(splitFrac.value - step)
+  else if (e.key === 'ArrowRight') splitFrac.value = clampFrac(splitFrac.value + step)
+  else if (e.key === 'Home') splitFrac.value = clampFrac(0)
+  else if (e.key === 'End') splitFrac.value = clampFrac(1)
+  else return
+  e.preventDefault()
+  e.stopPropagation()
+}
 const openItemPrev = computed(() => (store.openId != null ? store.neighbor(store.openId, -1) : null))
 const openItemNext = computed(() => (store.openId != null ? store.neighbor(store.openId, 1) : null))
 const selectedId = computed(() => store.selected?.id ?? null)
@@ -616,8 +658,8 @@ const emptyKind = computed(() => {
   <div
     ref="root"
     class="tl"
-    :class="[`v-${view}`, { split: splitOpen, tinted: !!tint }]"
-    :style="{ '--tint': tint || undefined, '--tl-header-h': barH + 'px' }"
+    :class="[`v-${view}`, { split: splitOpen, tinted: !!tint, resizing }]"
+    :style="{ '--tint': tint || undefined, '--tl-header-h': barH + 'px', ...splitStyle }"
   >
     <div class="tl-list">
       <Transition name="newpill">
@@ -838,6 +880,20 @@ const emptyKind = computed(() => {
     <!-- ============ split-pane reader (desktop) ============ -->
     <Transition name="pane">
       <aside v-if="splitOpen && store.openId != null" class="pane" aria-label="Article">
+        <div
+          class="pane-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize reading pane"
+          :aria-valuenow="Math.round(clampFrac(splitFrac) * 100)"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          tabindex="0"
+          title="Drag to resize · double-click to reset"
+          @pointerdown="startResize"
+          @dblclick="splitFrac = SPLIT_DEFAULT"
+          @keydown="resizeKey"
+        />
         <ArticleReader
           embedded
           :item-id="store.openId"
@@ -1019,6 +1075,17 @@ const emptyKind = computed(() => {
   min-width: 0; background: var(--surface);
   box-shadow: -12px 0 32px -24px rgba(0, 0, 0, 0.25);
 }
+.pane-resizer {
+  position: absolute; z-index: 5; top: 0; bottom: 0; left: -5px; width: 10px;
+  cursor: col-resize; touch-action: none; outline: none;
+}
+.pane-resizer::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px;
+  background: transparent; transition: background var(--dur-fast) var(--ease);
+}
+.pane-resizer:hover::after, .pane-resizer:focus-visible::after, .resizing .pane-resizer::after { background: var(--accent); }
+.tl.resizing { cursor: col-resize; user-select: none; }
+.tl.resizing .pane { pointer-events: none; }
 .pane-enter-active, .pane-leave-active { transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .pane-enter-from, .pane-leave-to { opacity: 0; transform: translateX(24px); }
 
