@@ -142,7 +142,7 @@ export const api = {
     list: (q: T.ItemQuery = {}) => get<T.ItemPage>('/items', q as Query),
     get: (id: T.ID) => get<T.Item>(`/items/${id}`),
     update: (id: T.ID, b: T.ItemPatch) => patch<T.ItemSummary>(`/items/${id}`, b),
-    markRead: (b: T.MarkReadRequest) => post<{ updated: number }>('/items/mark-read', b),
+    markRead: (b: T.MarkReadRequest) => post<{ updated: number; item_ids?: T.ID[] }>('/items/mark-read', b),
     summarize: (id: T.ID) => post<T.Item>(`/items/${id}/summarize`),
     retag: (id: T.ID) => post<T.Item>(`/items/${id}/tag`),
     counts: () => get<T.Counts>('/counts'),

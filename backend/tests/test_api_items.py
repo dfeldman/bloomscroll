@@ -205,35 +205,35 @@ def test_mark_read_selectors(client, lib):
     set_state(1, a[0], read=True)
     set_state(1, a[1], starred=True)  # existing row, unread
     r = client.post("/api/v1/items/mark-read", json={"item_ids": [a[0], a[1], a[2]]})
-    assert r.get_json() == {"updated": 2}
+    assert r.get_json()["updated"] == 2
     with session_scope() as s:
         assert s.get(ItemState, (1, a[1])).starred is True  # preserved
         assert s.get(ItemState, (1, a[2])).read_at is not None
 
     r = client.post("/api/v1/items/mark-read", json={"subscription_id": lib["s_pod"]})
-    assert r.get_json() == {"updated": 3}
+    assert r.get_json()["updated"] == 3
     assert client.get("/api/v1/counts").get_json()["podcasts_unread"] == 0
 
     r = client.post("/api/v1/items/mark-read", json={"kind": "podcast", "read": False})
-    assert r.get_json() == {"updated": 3}
+    assert r.get_json()["updated"] == 3
 
     before = (BASE + timedelta(hours=3)).isoformat() + "Z"
     r = client.post("/api/v1/items/mark-read", json={"collection_id": lib["c_art"], "before": before})
-    assert r.get_json() == {"updated": 1}  # a[3] (a[0..2] already read, a[4] is after)
+    assert r.get_json()["updated"] == 1  # a[3] (a[0..2] already read, a[4] is after)
 
     # no selector = everything of all subscriptions (not the unsubscribed feed)
     r = client.post("/api/v1/items/mark-read", json={})
-    assert r.get_json() == {"updated": 4}
+    assert r.get_json()["updated"] == 4
     assert client.get("/api/v1/counts").get_json()["unread"] == 0
     with session_scope() as s:
         assert s.query(ItemState).filter_by(user_id=1).count() == 8
 
     r = client.post("/api/v1/items/mark-read", json={"read": False, "item_ids": [a[0]]})
-    assert r.get_json() == {"updated": 1}
+    assert r.get_json()["updated"] == 1
     # foreign item ids are ignored
     bob = add_user("Bob")
     r = client.post("/api/v1/items/mark-read", json={"item_ids": [a[1]]}, headers={"X-User-Id": str(bob)})
-    assert r.get_json() == {"updated": 0}
+    assert r.get_json()["updated"] == 0
     assert client.post("/api/v1/items/mark-read", json={"item_ids": "x"}).status_code == 400
 
 
@@ -362,3 +362,16 @@ def test_search_is_case_and_accent_insensitive(client, lib):
         r = client.get(f"/api/v1/items?q={q}")
         assert r.status_code == 200
         assert lib["a"][0] in ids(r), q
+
+
+def test_mark_read_returns_changed_ids_for_undo(client, lib):
+    set_state(1, lib["a"][0], read=True)
+    r = client.post("/api/v1/items/mark-read", json={"subscription_id": lib["s_art"]})
+    body = r.get_json()
+    assert body["updated"] == 4
+    assert sorted(body["item_ids"]) == sorted(lib["a"][1:])
+    # Undo exactly those
+    r = client.post("/api/v1/items/mark-read", json={"item_ids": body["item_ids"], "read": False})
+    assert r.get_json()["updated"] == 4
+    unread = ids(client.get(f"/api/v1/items?subscription_id={lib['s_art']}&state=unread"))
+    assert sorted(unread) == sorted(lib["a"][1:])

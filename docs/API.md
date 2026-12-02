@@ -173,7 +173,7 @@ number of collections, or none.
 | GET | `/items` | query below | `{items: ItemSummary[], next_cursor: string\|null, total?: number}` |
 | GET | `/items/{id}` | – | `Item` |
 | PATCH | `/items/{id}` | `{read?, starred?, playback_position?, playback_completed?}` | `ItemSummary` |
-| POST | `/items/mark-read` | `{item_ids?: number[], subscription_id?, collection_id?, kind?, before?: iso, read?: bool=true}` — with no selector at all, applies to every item of all the user's subscriptions | `{updated: number}` |
+| POST | `/items/mark-read` | `{item_ids?: number[], subscription_id?, collection_id?, kind?, before?: iso, read?: bool=true}` — with no selector at all, applies to every item of all the user's subscriptions | `{updated: number, item_ids?: number[]}` — `item_ids` lists exactly the items this call changed (omitted when more than 5000), so clients can undo precisely |
 | POST | `/items/{id}/summarize` | – | `Item` (generates AI summary synchronously; 409 `ai_disabled`) |
 | POST | `/items/{id}/tag` | – | `Item` (re-runs AI tagging; 409 `ai_disabled`) |
 | GET | `/counts` | – | `Counts` |

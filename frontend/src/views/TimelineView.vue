@@ -223,16 +223,20 @@ async function markGroup(g: TimelineGroup<ItemSummary>) {
   for (const it of loadedUnread) it.read = true
   library.bumpUnread(feed.subscription_id, -library.unreadForSub(feed.subscription_id), library.subById.get(feed.subscription_id)?.kind === 'podcast')
   try {
-    const { updated } = await api.items.markRead({ subscription_id: feed.subscription_id, before })
+    const { updated, item_ids } = await api.items.markRead({ subscription_id: feed.subscription_id, before })
     store.invalidate()
     await library.refreshCounts().catch(() => {})
-    ui.toast(`Marked ${updated} item${updated === 1 ? '' : 's'} from ${feed.title} as read`, 'success', ids.length
+    // Undo restores exactly what the server changed (incl. items never loaded), else the loaded ones.
+    const undoIds = item_ids ?? ids
+    const undoSet = new Set(undoIds)
+    ui.toast(`Marked ${updated} item${updated === 1 ? '' : 's'} from ${feed.title} as read`, 'success', undoIds.length
       ? {
           label: 'Undo',
           run: async () => {
-            store.applyReadLocally((i) => ids.includes(i.id), false)
+            store.applyReadLocally((i) => undoSet.has(i.id), false)
             try {
-              await api.items.markRead({ item_ids: ids, read: false })
+              await api.items.markRead({ item_ids: undoIds, read: false })
+              store.invalidate()
             } catch (e) {
               ui.toast(`Undo failed: ${e instanceof Error ? e.message : 'error'}`, 'error')
             }

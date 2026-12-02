@@ -413,13 +413,17 @@ export const useItemsStore = defineStore('items', () => {
       invalidate()
       await library().refreshCounts().catch(() => {})
       const n = res.updated
-      ui().toast(n ? `Marked ${n} item${n === 1 ? '' : 's'} as read` : 'All caught up', 'success', ids.length
+      // The server reports exactly which items it changed, so Undo restores all of them — including
+      // ones never loaded on screen. Fall back to the loaded ids for very large marks (no item_ids).
+      const undoIds = res.item_ids ?? ids
+      ui().toast(n ? `Marked ${n} item${n === 1 ? '' : 's'} as read` : 'All caught up', 'success', undoIds.length
         ? {
             label: 'Undo',
             run: async () => {
-              for (const it of previouslyUnread) eachCopy(it.id, (x) => (x.read = false))
+              for (const id of undoIds) eachCopy(id, (x) => (x.read = false))
               try {
-                await api.items.markRead({ item_ids: ids, read: false })
+                await api.items.markRead({ item_ids: undoIds, read: false })
+                invalidate()
                 await library().refreshCounts()
               } catch (e) {
                 ui().toast(`Undo failed: ${e instanceof Error ? e.message : 'error'}`, 'error')

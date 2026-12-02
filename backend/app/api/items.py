@@ -134,6 +134,9 @@ def patch_item(item_id: int):
     return jsonify(serialize_item(item, sub, st))
 
 
+MARK_READ_IDS_CAP = 5000
+
+
 @bp.post("/items/mark-read")
 def mark_read():
     user = current_user()
@@ -161,6 +164,12 @@ def mark_read():
     ids_sub = ids_q.correlate(None)
     now = utcnow()
     updated = 0
+    # The exact ids this call changes, so clients can offer a precise Undo (capped to keep responses small).
+    already_read = exists().where(
+        and_(ItemState.item_id == Item.id, ItemState.user_id == user.id, ItemState.read.is_(True))
+    )
+    changing = select(Item.id).where(Item.id.in_(ids_sub)).where(~already_read if read else already_read)
+    changed_ids = [row[0] for row in db_session.execute(changing.limit(MARK_READ_IDS_CAP + 1))]
     if read:
         res = db_session.execute(
             update(ItemState)
@@ -194,7 +203,10 @@ def mark_read():
         )
         updated += res.rowcount or 0
     db_session.commit()
-    return jsonify({"updated": updated})
+    body_out: dict = {"updated": updated}
+    if len(changed_ids) <= MARK_READ_IDS_CAP:
+        body_out["item_ids"] = changed_ids
+    return jsonify(body_out)
 
 
 def _ai_action(item_id: int, fn_name: str):
