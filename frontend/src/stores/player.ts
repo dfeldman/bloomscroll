@@ -394,6 +394,7 @@ export const usePlayerStore = defineStore('player', () => {
         updateMediaMetadata()
         verifyRestored(data.current.id)
       }
+      verifyRestoredQueue(queue.value.map((q) => q.id))
     } catch {
       /* ignore */
     }
@@ -413,6 +414,18 @@ export const usePlayerStore = defineStore('player', () => {
         saveLocal(true)
         updateMediaMetadata()
       })
+  }
+
+  /** Drop queued episodes that have expired on the server since the queue was saved. */
+  function verifyRestoredQueue(ids: ID[]) {
+    for (const id of ids.slice(0, 50)) {
+      api.items.get(id).catch((e) => {
+        if (!(e instanceof ApiError) || e.status !== 404) return
+        if (!queue.value.some((q) => q.id === id)) return
+        queue.value = queue.value.filter((q) => q.id !== id)
+        saveLocal(true)
+      })
+    }
   }
 
   let persistTimer: ReturnType<typeof setTimeout> | null = null
