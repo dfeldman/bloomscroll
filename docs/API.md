@@ -181,7 +181,7 @@ number of collections, or none.
 `GET /items` query parameters (all optional):
 - `subscription_id`, `collection_id`, `tag` (tag name), `kind` (`article`|`podcast`)
 - `state`: `all` (default) | `unread` | `read` | `starred` | `in_progress` (playback started, not completed)
-- `q`: case-insensitive substring search over title/excerpt/author
+- `q`: case- and accent-insensitive substring search over title, excerpt, author and article text
 - `since`: iso — only items published at/after this time (e.g. "today")
 - `order`: `newest` (default) | `oldest`
 - `limit`: default 40, max 200

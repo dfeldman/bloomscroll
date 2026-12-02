@@ -25,6 +25,16 @@ def fold_text(value):
     decomposed = unicodedata.normalize("NFKD", str(value).casefold())
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
+def fold_html(value):
+    """bs_fold() of an HTML fragment's text (tags and entities removed) — for full-text search."""
+    if not value:
+        return ""
+    import html
+    import re
+
+    return fold_text(html.unescape(re.sub(r"<[^>]+>", " ", value)))
+
+
 _engine: Engine | None = None
 SessionFactory = sessionmaker(expire_on_commit=False)
 db_session: scoped_session[Session] = scoped_session(SessionFactory)
@@ -47,6 +57,7 @@ def init_engine(database_url: str) -> Engine:
             cur.execute("PRAGMA synchronous=NORMAL")
             cur.close()
             dbapi_conn.create_function("bs_fold", 1, fold_text, deterministic=True)
+            dbapi_conn.create_function("bs_fold_html", 1, fold_html, deterministic=True)
 
     SessionFactory.configure(bind=_engine)
     Base.metadata.create_all(_engine)

@@ -4,7 +4,7 @@ A beautiful, self-hosted RSS / Atom / podcast reader for your home network.
 
 - **Feeds**: RSS 0.9x/1.0/2.0, Atom 0.3/1.0, iTunes/podcast namespaces, media RSS. Auto-discovery from any website URL.
 - **Collections**: group feeds into collections (many-to-many — a feed can live in several).
-- **Reading**: list, cards, magazine and **continuous** (Google Reader-style, marks read as you scroll) views; group by date, by feed, or not at all; Unread-only / All / Starred filters with read items dimmed; split-pane reader on desktop; stars, case- and accent-insensitive search, tags, keyboard shortcuts (press `?`).
+- **Reading**: list, cards, magazine and **continuous** (Google Reader-style, marks read as you scroll) views; group by date, by feed, or not at all; Unread-only / All / Starred filters with read items dimmed; split-pane reader on desktop; stars, full-text search (case- and accent-insensitive), tags, keyboard shortcuts (press `?`).
 - **Podcasts**: persistent player that keeps playing as you navigate, full-screen player, Up Next queue, speed control, sleep timer, resume position synced to the server, lock-screen controls (Media Session).
 - **Themes**: 10+ built-in themes, auto light/dark, custom theme editor, accent colour, UI and reading fonts, size, width, density, corner radius.
 - **Artwork**: feed and item images cached locally (WebP) with dominant colours that tint the UI; upload custom artwork per feed.

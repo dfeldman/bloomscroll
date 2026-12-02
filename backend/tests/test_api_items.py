@@ -375,3 +375,12 @@ def test_mark_read_returns_changed_ids_for_undo(client, lib):
     assert r.get_json()["updated"] == 4
     unread = ids(client.get(f"/api/v1/items?subscription_id={lib['s_art']}&state=unread"))
     assert sorted(unread) == sorted(lib["a"][1:])
+
+
+def test_search_matches_article_body_text_not_markup(client, lib):
+    with session_scope() as s:
+        it = s.get(Item, lib["a"][2])
+        it.content_html = '<p class="zebra-class">The <b>quokka</b> is a small marsupial &amp; friendly.</p>'
+    assert lib["a"][2] in ids(client.get("/api/v1/items?q=quokka"))
+    assert lib["a"][2] in ids(client.get("/api/v1/items?q=marsupial %26 friendly"))
+    assert lib["a"][2] not in ids(client.get("/api/v1/items?q=zebra-class"))

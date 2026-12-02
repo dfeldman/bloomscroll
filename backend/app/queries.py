@@ -148,6 +148,9 @@ def apply_item_filters(stmt: Select, f: ItemFilters, *, has_state_join: bool = T
                 func.bs_fold(func.coalesce(Item.title, "")).like(like, escape="\\"),
                 func.bs_fold(func.coalesce(Item.excerpt, "")).like(like, escape="\\"),
                 func.bs_fold(func.coalesce(Item.author, "")).like(like, escape="\\"),
+                # Full article text last: OR short-circuits, so the costlier HTML scan only runs
+                # for rows whose title/excerpt/author didn't match.
+                func.bs_fold_html(Item.content_html).like(like, escape="\\"),
             )
         )
     if f.since is not None:
