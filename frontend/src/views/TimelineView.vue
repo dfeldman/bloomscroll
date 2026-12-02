@@ -395,6 +395,9 @@ async function setView(v: ViewMode) {
     try {
       await library.updateSubscription(s.id, { prefs })
     } catch {
+      // Roll back to what the feed had, unless something else changed it meanwhile.
+      const now = library.subById.get(s.id)
+      if (now && now.prefs?.view === v) library.upsertSub({ ...now, prefs: s.prefs })
       ui.toast('Couldn’t save the view for this feed', 'error')
     }
   } else {
