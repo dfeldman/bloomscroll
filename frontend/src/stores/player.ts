@@ -429,6 +429,9 @@ export const usePlayerStore = defineStore('player', () => {
     if (!force && Math.abs(pos - lastSavedPos) < 2) return
     if (Math.abs(pos - lastSavedPos) < 1 && force && lastSavedPos >= 0) return
     if (ended.value) return
+    // Marked played (e.g. "Mark played" in the full player): don't write a position back over it.
+    // Resuming playback clears the completed flag first, so saving starts again then.
+    if (patches.get(item.id)?.playback_completed) return
     lastSavedPos = pos
     lastServerSave = Date.now()
     setPatch(item.id, { playback_position: pos })

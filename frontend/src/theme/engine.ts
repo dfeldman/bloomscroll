@@ -161,12 +161,18 @@ function setMetaThemeColor(color: string) {
   meta.content = color
 }
 
+let appliedVarKeys = new Set<string>()
+
 /** Write vars & attrs to <html>. */
 export function applyCache(cache: ThemeCache, opts: { fade?: boolean } = {}) {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   if (opts.fade) crossFade(root)
+  // Drop variables a previous theme set that this one doesn't define, so nothing stale lingers
+  // (e.g. switching to a custom theme with a partial palette).
+  for (const k of appliedVarKeys) if (!(k in cache.vars)) root.style.removeProperty(k)
   for (const [k, v] of Object.entries(cache.vars)) root.style.setProperty(k, v)
+  appliedVarKeys = new Set(Object.keys(cache.vars))
   for (const attr of MANAGED_ATTRS) {
     if (attr in cache.attrs) root.setAttribute(attr, cache.attrs[attr]!)
     else root.removeAttribute(attr)
