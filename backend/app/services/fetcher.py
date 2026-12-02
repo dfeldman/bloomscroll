@@ -397,6 +397,34 @@ class _Entry:
     tags: list = field(default_factory=list)
 
 
+_GUID_RE = re.compile(rb"<guid\b([^>]*)>\s*(?:<!\[CDATA\[)?\s*(.*?)\s*(?:\]\]>)?\s*</guid>", re.I | re.S)
+
+
+def _parse(doc: FetchedDoc, base: str):
+    """parse_feed_bytes + drop item links that feedparser invented from opaque <guid>s.
+
+    A <guid> without isPermaLink="false" is promoted to the entry link and resolved against the
+    feed URL, so "abc123" or "tag:..." becomes a made-up https://site/abc123. Keep links only when
+    the raw guid really was an absolute http(s) URL."""
+    parsed = parse_feed_bytes(doc, base=base)
+    try:
+        opaque: set[str] = set()
+        for attrs, raw in _GUID_RE.findall(doc.body or b""):
+            if re.search(rb"ispermalink\s*=\s*[\"']false", attrs, re.I):
+                continue
+            text = _html.unescape(raw.decode("utf-8", "replace")).strip()
+            if text and not text.lower().startswith(("http://", "https://")):
+                opaque.add(urljoin(base, text))
+                opaque.add(text)
+        if opaque:
+            for entry in parsed.get("entries") or []:
+                if entry.get("guidislink") and (entry.get("link") or "") in opaque:
+                    entry["link"] = ""
+    except Exception:  # noqa: BLE001 - never fail a refresh over this cleanup
+        log.debug("opaque guid cleanup failed", exc_info=True)
+    return parsed
+
+
 def _build_fields(e: _Entry, feed: Feed, base_default: str | None) -> None:
     entry = e.raw
     link = _abs_url(entry.get("link"), base_default)
@@ -479,7 +507,7 @@ def ensure_feed(session: Session, url: str, *, fetch: bool = True, title: str | 
     feed_url = url
     prefetched: FetchedDoc | None = None
     preparsed = None  # parse result reused by the initial refresh (big feeds take seconds to parse)
-    first = parse_feed_bytes(doc, base=url) if looks_like_feed(doc) else None
+    first = _parse(doc, base=url) if looks_like_feed(doc) else None
     if first is not None and is_parsed_feed(first):
         prefetched, preparsed = doc, first
         try:
@@ -510,7 +538,7 @@ def ensure_feed(session: Session, url: str, *, fetch: bool = True, title: str | 
                 cdoc = http_get(cand)
             except (requests.RequestException, ValueError):
                 continue
-            cparsed = parse_feed_bytes(cdoc, base=cand) if cdoc.status == 200 and looks_like_feed(cdoc) else None
+            cparsed = _parse(cdoc, base=cand) if cdoc.status == 200 and looks_like_feed(cdoc) else None
             if cparsed is not None and is_parsed_feed(cparsed):
                 found, prefetched, preparsed = cand, cdoc, cparsed
                 break
@@ -612,7 +640,7 @@ def _refresh_locked(session: Session, feed: Feed, *, force: bool, prefetched: Fe
             raise FetchError(f"HTTP {doc.status} {_HTTP_REASONS.get(doc.status, '')}".strip())
         if not doc.body:
             raise FetchError("Empty response from server")
-        parsed = preparsed if preparsed is not None and doc is prefetched else parse_feed_bytes(doc, base=feed.url)
+        parsed = preparsed if preparsed is not None and doc is prefetched else _parse(doc, base=feed.url)
         if not is_parsed_feed(parsed):
             if not looks_like_feed(doc):
                 raise FetchError("The address returned a web page, not an RSS or Atom feed")

@@ -479,3 +479,18 @@ def test_ensure_feed_parses_feed_once(ctx, web, monkeypatch):
     feed = ensure_feed(ctx, RSS)
     assert feed.title == "Example Tech Daily" and n["parse"] == 1
     assert discovery.parse_feed_bytes is real
+
+
+def test_opaque_guid_is_not_turned_into_a_fake_url(ctx, web):
+    url = "https://guids.example.com/feed.xml"
+    body = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>G</title><link>https://guids.example.com/</link>
+<item><title>Opaque</title><guid>abc123</guid><description>x</description></item>
+<item><title>Tag</title><guid>tag:guids.example.com,2026:2</guid><description>y</description></item>
+<item><title>Permalink</title><guid>https://guids.example.com/p/3</guid><description>z</description></item>
+</channel></rss>"""
+    web.route(url, body, content_type="application/rss+xml")
+    feed = ensure_feed(ctx, url)
+    by_title = {i.title: i for i in ctx.execute(select(Item).where(Item.feed_id == feed.id)).scalars()}
+    assert by_title["Opaque"].url is None
+    assert by_title["Tag"].url is None
+    assert by_title["Permalink"].url == "https://guids.example.com/p/3"
